@@ -18,6 +18,7 @@ from fastmcp.server.middleware.timing import TimingMiddleware
 
 from .lifespan import build_lifespan
 from .logging import build_logging_config, configure_logging
+from .middleware import BearerGate, RenderBudget
 from .prompts import register_prompts
 from .resources import register_resources
 from .resources.uris import GUIDE_URI
@@ -84,6 +85,9 @@ def create_mcp(app_settings: Settings, lifespan: Lifespan | None = None) -> Fast
             get_client_id=resolve_client_host,
         ),
     )
+    server.add_middleware(RenderBudget(limit=app_settings.max_concurrent_renders))
+    if app_settings.auth_token:
+        server.add_middleware(BearerGate(app_settings.auth_token))
     server.add_middleware(TimingMiddleware())
     server.add_middleware(LoggingMiddleware())
     return server

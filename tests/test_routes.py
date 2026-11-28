@@ -74,3 +74,11 @@ def test_healthz_reports_the_figure_count(tmp_path):
     payload = _client(tmp_path).get("/healthz").json()
     assert payload["status"] == "ok"
     assert payload["figures"] == 2
+
+
+def test_metrics_endpoint_speaks_prometheus(tmp_path):
+    _figure(tmp_path)
+    response = _client(tmp_path).get("/metrics")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/plain")
+    assert "insee_viz_figures_rendered_total" in response.text
