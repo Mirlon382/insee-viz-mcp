@@ -38,7 +38,14 @@ class FigureView(BaseModel):
     declaration: str = Field(description="Title prefixed with its figure number, when there is one.")
     notes: EditorialNotes = Field(description="The editorial block under the figure.")
     table: DataTable = Field(description="The data behind the figure, formatted for reading.")
-    files: dict[str, str] = Field(description="Absolute paths of the written files, keyed by format ('svg', 'png').")
+    files: dict[str, str] = Field(
+        description="Absolute paths of the written files, keyed by format ('svg', 'png', 'pdf', 'csv', 'json')."
+    )
+    urls: dict[str, str] = Field(
+        default_factory=dict,
+        description="Public URL of each written file, keyed by format. This is what a client that cannot read this filesystem uses.",
+    )
+    page_url: str | None = Field(None, description="Permalink page for this figure, with Open Graph tags.")
     warnings: list[str] = Field(
         default_factory=list,
         description="What the figure is missing to be publishable, and what to do about it.",

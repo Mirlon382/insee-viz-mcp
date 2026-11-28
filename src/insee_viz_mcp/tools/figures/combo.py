@@ -83,9 +83,25 @@ async def render_combo(
             "a second mark is drawn on the same axis: set `axis='right'` on the line series when its unit "
             "differs from the columns', otherwise one of the two readings is wrong."
         )
-    published = await publisher.publish(svg, meta)
-
     labels = list(dict.fromkeys(r.label for r in spec.rows))
+    table = DataTable(
+        columns=["Catégorie", *[s.name for s in spec.series]],
+        rows=[
+            [
+                label,
+                *[
+                    next(
+                        (fr_num(r.value, spec.decimals) for r in spec.rows if r.label == label and r.series == s.name),
+                        "",
+                    )
+                    for s in spec.series
+                ],
+            ]
+            for label in labels
+        ],
+    )
+    published = await publisher.publish(svg, meta, table=table)
+
     summary = f"Combo ready — {len(labels)} categories, {len(spec.series)} series, {len(spec.rows)} values."
     view = FigureView(
         kind="combo",
@@ -96,27 +112,10 @@ async def render_combo(
         subtitle=meta.unit,
         declaration=f"Figure {meta.number} – {meta.title}" if meta.number else meta.title,
         notes=EditorialNotes(lecture=meta.lecture, champ=meta.champ, source=meta.source, note=meta.note),
-        table=DataTable(
-            columns=["Catégorie", *[s.name for s in spec.series]],
-            rows=[
-                [
-                    label,
-                    *[
-                        next(
-                            (
-                                fr_num(r.value, spec.decimals)
-                                for r in spec.rows
-                                if r.label == label and r.series == s.name
-                            ),
-                            "",
-                        )
-                        for s in spec.series
-                    ],
-                ]
-                for label in labels
-            ],
-        ),
+        table=table,
         files=published.files,
+        urls=published.urls,
+        page_url=published.page_url,
         warnings=warnings,
     )
     return figure_result(view, summary)

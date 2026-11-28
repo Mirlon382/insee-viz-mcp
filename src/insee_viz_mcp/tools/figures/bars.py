@@ -84,7 +84,11 @@ async def render_bars(
     warnings = editorial_warnings(meta)
     if spec.highlight and spec.highlight not in labels:
         warnings.append(f"highlight '{spec.highlight}' does not match any category label; ignored.")
-    published = await publisher.publish(svg, meta)
+    table = DataTable(
+        columns=["Catégorie", f"Valeur{f' ({meta.unit})' if meta.unit else ''}"],
+        rows=[[row.label, fr_num(row.value, spec.decimals)] for row in spec.rows],
+    )
+    published = await publisher.publish(svg, meta, table=table)
 
     values = [row.value for row in spec.rows]
     summary = (
@@ -100,11 +104,10 @@ async def render_bars(
         subtitle=meta.unit,
         declaration=f"Figure {meta.number} – {meta.title}" if meta.number else meta.title,
         notes=EditorialNotes(lecture=meta.lecture, champ=meta.champ, source=meta.source, note=meta.note),
-        table=DataTable(
-            columns=["Catégorie", f"Valeur{f' ({meta.unit})' if meta.unit else ''}"],
-            rows=[[row.label, fr_num(row.value, spec.decimals)] for row in spec.rows],
-        ),
+        table=table,
         files=published.files,
+        urls=published.urls,
+        page_url=published.page_url,
         warnings=warnings,
     )
     return figure_result(view, summary)

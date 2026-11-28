@@ -92,7 +92,8 @@ async def render_line(
     warnings = editorial_warnings(meta)
     if not spec.y_zero and not spec.log and meta.unit and LEVEL_UNIT.search(meta.unit):
         warnings.append("meta.unit describes a level: set y_zero=true so the axis does not exaggerate variations.")
-    published = await publisher.publish(svg, meta)
+    table = DataTable(columns=["Période", *[one.label for one in spec.series]], rows=_table_rows(spec))
+    published = await publisher.publish(svg, meta, table=table)
 
     all_y = [point.y for one in spec.series for point in one.points]
     periods = [point.x for one in spec.series for point in one.points]
@@ -110,8 +111,10 @@ async def render_line(
         subtitle=meta.unit,
         declaration=f"Figure {meta.number} – {meta.title}" if meta.number else meta.title,
         notes=EditorialNotes(lecture=meta.lecture, champ=meta.champ, source=meta.source, note=meta.note),
-        table=DataTable(columns=["Période", *[one.label for one in spec.series]], rows=_table_rows(spec)),
+        table=table,
         files=published.files,
+        urls=published.urls,
+        page_url=published.page_url,
         warnings=warnings,
     )
     return figure_result(view, summary)

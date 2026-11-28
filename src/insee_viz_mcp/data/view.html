@@ -53,8 +53,10 @@
     <span class="tag" id="kind">figure</span>
     <span class="spacer"></span>
     <button id="btn-table" type="button">Données</button>
+    <a class="btn" id="btn-png" href="#" target="_blank" rel="noopener" hidden>Télécharger le PNG</a>
     <button id="btn-svg" type="button">Télécharger le SVG</button>
-    <button id="btn-copy" type="button">Copier</button>
+    <a class="btn" id="btn-data" href="#" target="_blank" rel="noopener" hidden>Données (CSV)</a>
+    <button id="btn-copy" type="button">Copier le lien</button>
   </div>
   <div class="card" id="chart"><div class="empty">En attente d'une figure…</div></div>
   <div class="caption" id="caption"></div>
@@ -109,8 +111,19 @@
       el("tablewrap").innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
     }
 
+    const urls = current.urls || {};
+    const page = current.page_url || urls.svg || "";
+    el("btn-png").hidden = !urls.png;
+    if (urls.png) el("btn-png").href = urls.png;
+    el("btn-data").hidden = !urls.csv;
+    if (urls.csv) el("btn-data").href = urls.csv;
+    el("btn-svg").dataset.url = urls.svg || "";
+    el("btn-copy").dataset.link = page;
+
     const files = current.files || {};
-    el("files").textContent = files.svg ? "Fichiers : " + Object.values(files).filter(Boolean).join("  ·  ") : "";
+    el("files").textContent = page
+      ? "Lien permanent : " + page
+      : (files.svg ? "Fichiers : " + Object.values(files).filter(Boolean).join("  ·  ") : "");
   }
 
   el("btn-table").addEventListener("click", () => {
@@ -119,6 +132,9 @@
   });
 
   el("btn-svg").addEventListener("click", () => {
+    // a real URL downloads reliably inside a sandboxed iframe; the blob path is the fallback
+    const url = el("btn-svg").dataset.url;
+    if (url) { window.open(url, "_blank", "noopener"); return; }
     if (!current?.svg) return;
     const blob = new Blob([current.svg], { type: "image/svg+xml" });
     const a = document.createElement("a");
@@ -129,11 +145,13 @@
   });
 
   el("btn-copy").addEventListener("click", async () => {
-    if (!current?.svg) return;
+    const link = el("btn-copy").dataset.link || "";
+    const payload = link || current?.svg;
+    if (!payload) return;
     try {
-      await navigator.clipboard.writeText(current.svg);
+      await navigator.clipboard.writeText(payload);
       el("btn-copy").textContent = "Copié";
-      setTimeout(() => (el("btn-copy").textContent = "Copier"), 1500);
+      setTimeout(() => (el("btn-copy").textContent = "Copier le lien"), 1500);
     } catch (_) { /* clipboard may be denied */ }
   });
 

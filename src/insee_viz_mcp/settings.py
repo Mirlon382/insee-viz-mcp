@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     )
     # Pixel width of the rasterised PNG: two times the 920 px canvas, so it stays crisp on HiDPI.
     raster_width: int = 1840
+    # Public origin of this server, e.g. https://figures.example.org. Every file URL and permalink
+    # is built on it; empty means relative links, which work behind a same-origin proxy and nowhere
+    # else -- set it before serving a client that cannot see this host's filesystem.
+    public_base_url: str = ""
+    # How long a rendered figure stays downloadable. 0 disables the sweep and keeps every figure.
+    figure_ttl_hours: int = 72
 
     # Rate limiting ----------------------------------------------------------------------------------------------------
     rate_limit_max_requests: int = 100
