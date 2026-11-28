@@ -122,6 +122,14 @@ class BarSpec(BaseModel):
     value_suffix: str | None = Field(
         None, description="Short suffix appended to value labels, e.g. '%', 'euros', 'min'."
     )
+    stacking: Literal["none", "normal", "percent"] = Field(
+        "none",
+        description=(
+            "With `series`: 'normal' stacks the segments (parts of a whole), 'percent' makes each "
+            "category sum to 100. 'none' draws grouped bars side by side -- a stacked datum drawn "
+            "side by side answers a different question, so this is never inferred."
+        ),
+    )
 
     @model_validator(mode="after")
     def _series_rules(self) -> BarSpec:
@@ -135,6 +143,10 @@ class BarSpec(BaseModel):
             counts = {n: sum(1 for r in self.rows if r.series == n) for n in names}
             if len(set(counts.values())) > 1:
                 raise ValueError("grouped bars need the same number of values in each category for every series")
+        if self.stacking != "none" and not names:
+            raise ValueError(
+                "stacking needs a `series` on the rows: a single series has nothing to stack, use stacking='none'"
+            )
         return self
 
 

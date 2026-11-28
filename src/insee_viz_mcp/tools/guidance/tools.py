@@ -94,6 +94,12 @@ def _bars_advice(header: str, category: ColumnProfile, numeric: ColumnProfile, g
             "\n\n**Pas de camembert** : Insee n'en publie pas. Des barres classées montrent les mêmes parts "
             "et se comparent exactement ; garder le cercle uniquement si le client l'exige explicitement.\n"
         )
+    if goal and _asks_for_parts(goal):
+        extra += (
+            "\n\n**Empilé** : la question porte sur une structure (« part de », « composition »). "
+            "Passer les composantes en `series` et `stacking='normal'` (ou `'percent'` pour des parts) ; "
+            "les barres côte à côte répondent à une autre question.\n"
+        )
     distinct = category.distinct or 0
     if distinct > 14:
         extra += (
@@ -111,6 +117,11 @@ def _bars_advice(header: str, category: ColumnProfile, numeric: ColumnProfile, g
         + extra
         + EDITORIAL_CONTRACT
     )
+
+
+def _asks_for_parts(goal: str) -> bool:
+    lowered = goal.lower()
+    return any(word in lowered for word in ("part de", "part ", "structure", "composition", "répartition", "poids"))
 
 
 def _asks_for_pie(goal: str) -> bool:

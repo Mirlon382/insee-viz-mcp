@@ -34,13 +34,16 @@ async def render_bars(
     show_values: bool = True,
     decimals: int = 0,
     value_suffix: str | None = None,
+    stacking: Literal["none", "normal", "percent"] = "none",
     publisher: Publisher = Depends(get_publisher),
     inline_app: bool = Depends(app_extension_declared),
 ) -> ToolResult:
     """Render an Insee-style bar chart for one indicator across categories.
 
     Horizontal ranked bars are the Insee default. Use `series` on the rows for
-    2-3 grouped series (legend, no value labels).
+    2-8 grouped series, and `stacking='normal'` when the series are the parts of
+    a whole (Insee draws 19 % of its figures stacked; 'percent' makes each
+    category sum to 100).
 
     Args:
         rows: Categories with their value; optional `series` name for grouped bars.
@@ -51,6 +54,8 @@ async def render_bars(
         show_values: Print the value at the bar end (single series only).
         decimals: Decimals of the value labels.
         value_suffix: Short suffix for value labels, e.g. '%' or 'euros'.
+        stacking: 'none' groups the series side by side; 'normal' stacks them;
+            'percent' stacks them as shares of 100. Only meaningful with `series`.
     """
     try:
         spec = BarSpec(
@@ -62,6 +67,7 @@ async def render_bars(
             show_values=show_values,
             decimals=decimals,
             value_suffix=value_suffix,
+            stacking=stacking,
         )
     except ValidationError as exc:
         raise rejected_contract(exc) from exc
