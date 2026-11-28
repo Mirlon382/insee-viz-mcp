@@ -123,7 +123,6 @@ def render_map(spec: MapSpec, th=DEFAULT_THEME, hue: str = "blue") -> str:
     if credit:
         parts.append(text(WIDTH - MARGIN, legend_y + swatch_h + 42, credit, size=9.5, fill=MUTED, anchor="end"))
 
-
     note_svg, bottom = notes(meta, legend_y + swatch_h + 66)
     height = bottom + 16
     return document("".join(parts) + note_svg, height, meta.title, desc=_description(meta))
