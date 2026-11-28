@@ -41,10 +41,12 @@ An MCP session needs the handshake; for a smoke test it is easier to call the to
 import asyncio
 from fastmcp import Client
 
+
 async def main():
     async with Client("https://insee.example.com/mcp") as c:
         r = await c.call_tool("render_bars", {...})
         print(r.structured_content["urls"])
+
 
 asyncio.run(main())
 ```
