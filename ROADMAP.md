@@ -68,8 +68,8 @@ calendar time waiting for review. Range rather than point estimate.
 
 | # | Issue | Branch | Scope | Done when | Est. | Actual | Status |
 |---|---|---|---|---|---|---|---|
-| 1 | Style core + web palette | `feat/style-core` | `style.py`/`svgkit.py` rebuilt around the measured grammar: web palette, 4 sequential ramps, wrapped top-centre legend, axis titles at axis ends, zero-line, annotation with leader, `<desc>`, `theme` switch | golden SVGs for the 3 existing forms; palette asserted in tests; no visual regression on the 3 demo figures | 1 h 15 | | todo |
-| 2 | Series capacity | `feat/series-capacity` | line 4 → 9 series, bars 3 → 8, 9-colour ramp + neutral, legend wrapping, collision-free end labels, negative values, per-series `axis: left\|right`, optional log axis | a 6-line figure and a 6-series grouped bar figure render legibly; legend never overflows the canvas | 2 h | | todo |
+| 1 | Style core + web palette | `feat/style-core` | `style.py`/`svgkit.py` rebuilt around the measured grammar: web palette, 4 sequential ramps, wrapped top-centre legend, axis titles at axis ends, zero-line, annotation with leader, `<desc>`, `theme` switch | golden SVGs for the 3 existing forms; palette asserted in tests; no visual regression on the 3 demo figures | 1 h 15 | 1 h 20 | **done** (#10) |
+| 2 | Series capacity | `feat/series-capacity` | line 4 → 9 series, bars 3 → 8, 9-colour ramp + neutral, legend wrapping, collision-free end labels, negative values, per-series `axis: left\|right`, optional log axis | a 6-line figure and a 6-series grouped bar figure render legibly; legend never overflows the canvas | 2 h | 1 h 55 | **done** |
 | 3 | Stacked & 100 % stacked | `feat/stacked` | `stacking: none\|normal\|percent` on bars/columns, segment labels when the segment fits, totals, negative-segment handling, routing rule "stacked only for parts of a whole" | 19 %-of-corpus case reproduced; 100 % stack sums to 100 within rounding | 1 h 30 | | todo |
 | 4 | Scatter | `render_scatter` | two numerics → nuage, point size/opacity, optional fit line, outlier labels, `recommend_chart` stops refusing it | routing test: two numeric columns → scatter, not "hors périmètre" | 1 h | | todo |
 | 5 | Combo + area | `feat/combo-area` | columns + line on a secondary axis (Insee's contributions figure), columns + scatter overlay, area and stacked area | the 18-figure combo form reproduced from its own XML parameters; both axes titled and scaled independently | 2 h | | todo |
@@ -115,6 +115,9 @@ calendar time waiting for review. Range rather than point estimate.
 
 - **2026-11-28** — v1 created after the census and the three decisions (k8s hosting, web
   palette, issue-then-PR order). No items started.
+- **2026-11-28 (c)** — item 1 merged (#10): web palette, Theme, ramps, legend/annotation, measured
+  wrap (also fixed a real clipping bug in the notes block). Item 2 merged: line cap 9, bar cap 8,
+  per-series second axis, log axis, axis titles. Both on estimate.
 - **2026-11-28 (b)** — single replica confirmed: item 8 down from 2 h to 1 h 15 (no RWX
   volume, no object store, no cross-pod cache), total 16 h → 15 h 30. Merge policy recorded:
   the `save-main` ruleset requires 0 approving reviews and blocks direct pushes, so PRs are

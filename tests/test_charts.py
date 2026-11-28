@@ -74,16 +74,12 @@ def test_bars_render_insee_skeleton():
     assert root.get("viewBox", "").startswith("0 0 920")
 
 
-def test_bars_reject_more_than_three_series():
+def test_bars_accept_up_to_eight_series_and_refuse_nine():
+    # four grouped series are published regularly: the old cap of three was a prototype artefact
+    rows = [BarRow(label="A", value=i, series=f"S{i}") for i in range(1, 9)]
+    assert len(render_bars(_bars_spec(rows=rows)).split("<g><rect")) - 1 == 8
     with pytest.raises(ValidationError):
-        _bars_spec(
-            rows=[
-                BarRow(label="A", value=1, series="S1"),
-                BarRow(label="A", value=2, series="S2"),
-                BarRow(label="A", value=3, series="S3"),
-                BarRow(label="A", value=4, series="S4"),
-            ]
-        )
+        _bars_spec(rows=[BarRow(label="A", value=i, series=f"S{i}") for i in range(1, 10)])
 
 
 def test_vertical_bars_render():

@@ -94,6 +94,10 @@ class Point(BaseModel):
 class Series(BaseModel):
     label: str = Field(..., description="Series name, short and as published.")
     points: list[Point] = Field(..., min_length=1)
+    axis: Literal["left", "right"] = Field(
+        "left",
+        description="Value axis this series is read against; 'right' when it is in another unit (points vs %).",
+    )
 
 
 class MapRow(BaseModel):
@@ -122,8 +126,11 @@ class BarSpec(BaseModel):
     @model_validator(mode="after")
     def _series_rules(self) -> BarSpec:
         names = list(dict.fromkeys(r.series for r in self.rows if r.series))
-        if len(names) > 3:
-            raise ValueError("at most 3 series can be grouped; aggregate or split the figure")
+        if len(names) > 8:
+            raise ValueError(
+                "at most 8 series can be grouped: Insee publishes up to nine, and past eight the "
+                "bars are thinner than the gap between them"
+            )
         if names:
             counts = {n: sum(1 for r in self.rows if r.series == n) for n in names}
             if len(set(counts.values())) > 1:
@@ -132,7 +139,12 @@ class BarSpec(BaseModel):
 
 
 class LineSpec(BaseModel):
-    series: list[Series] = Field(..., min_length=1, max_length=4)
+    series: list[Series] = Field(
+        ...,
+        min_length=1,
+        max_length=9,
+        description="One to nine series. Insee prints figures with five, six and seven routinely.",
+    )
     meta: FigureMeta
     y_zero: bool = Field(
         default=False,
@@ -147,7 +159,34 @@ class LineSpec(BaseModel):
     reference_label: str | None = Field(
         None, description="Label printed on the reference line, e.g. 'Moyenne de l'artisanat'."
     )
-    end_labels: bool = Field(default=True, description="Label each line at its right end instead of a legend box.")
+    end_labels: bool = Field(
+        default=True,
+        description="Label each line at its right end instead of a legend box (up to four series).",
+    )
+    y_title: str | None = Field(
+        None, description="Unit printed at the top of the left axis, e.g. 'indice base 100 en 2019'."
+    )
+    y2_title: str | None = Field(
+        None, description="Unit printed at the top of the right axis, e.g. 'contributions en points'."
+    )
+    y2_min: float | None = Field(None, description="Imposed lower bound for the right axis.")
+    y2_max: float | None = Field(None, description="Imposed upper bound for the right axis.")
+    y2_decimals: int | None = Field(None, ge=0, le=3, description="Decimals of the right axis; defaults to `decimals`.")
+    log: bool = Field(
+        default=False,
+        description="Logarithmic value axis, for series spanning orders of magnitude. Every value must be positive.",
+    )
+
+    @model_validator(mode="after")
+    def _right_axis_consistent(self) -> LineSpec:
+        if any(s.axis == "right" for s in self.series) and all(s.axis == "right" for s in self.series):
+            raise ValueError("a right axis needs at least one series on the left axis")
+        if self.log and any(p.y <= 0 for s in self.series for p in s.points):
+            raise ValueError(
+                "log=true needs strictly positive values: a log axis cannot place zero or a negative value, "
+                "so either drop those points or keep a linear axis"
+            )
+        return self
 
 
 class MapSpec(BaseModel):
