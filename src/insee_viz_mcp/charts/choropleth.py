@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from .. import geo
 from ..models.figures import MapSpec
-from ..style import DEFAULT_THEME, MARGIN, MUTED, NO_DATA, WIDTH, fr_num, ramp
+from ..style import DEFAULT_THEME, MARGIN, MUTED, NO_DATA, WIDTH, fr_num, ramp, text_width
 from ..svgkit import document, header, notes, rect, text
 
 MAP_H = 610.0
@@ -41,7 +41,7 @@ def render_map(spec: MapSpec, th=DEFAULT_THEME, hue: str = "blue") -> str:
     if not values:
         raise ValueError("no numeric values to map")
     breaks = class_breaks(spec, values)
-    palette = ramp(spec.classes, hue, th)
+    palette = ramp(spec.classes, spec.ramp if hasattr(spec, "ramp") else hue, th)
 
     def class_of(value: float) -> int:
         for i, bound in enumerate(breaks):
@@ -111,11 +111,17 @@ def render_map(spec: MapSpec, th=DEFAULT_THEME, hue: str = "blue") -> str:
         method_note = "Seuils fixes"
     else:
         method_note = "Classes calculées par quantiles" if spec.method == "quantile" else "Classes à intervalles égaux"
-    parts.append(text(MARGIN, legend_y + swatch_h + 42, method_note, size=10, fill=MUTED))
+    method_x = MARGIN
     if any(r.value is None for r in spec.rows) or unmatched:
-        lx = MARGIN + spec.classes * swatch_w + 26
-        parts.append(rect(lx, legend_y, 16, swatch_h, NO_DATA))
-        parts.append(text(lx + 22, legend_y + 11, "non disponible", size=10.5, fill=MUTED))
+        # the ramp already fills the full width, so the "non disponible" key goes on the line below
+        parts.append(rect(method_x, legend_y + swatch_h + 30, 16, 13, NO_DATA))
+        parts.append(text(method_x + 22, legend_y + swatch_h + 41, "non disponible", size=10.5, fill=MUTED))
+        method_x += 22 + text_width("non disponible", 10.5) + 24
+    parts.append(text(method_x, legend_y + swatch_h + 42, method_note, size=10, fill=MUTED))
+    # Insee prints the geometry credit, not the data one: the data is already in Source.
+    credit = getattr(spec, "credit", None) or ("©IGN-Insee" if "insee" in meta.source.lower() else None)
+    if credit:
+        parts.append(text(WIDTH - MARGIN, legend_y + swatch_h + 42, credit, size=9.5, fill=MUTED, anchor="end"))
 
     note_svg, bottom = notes(meta, legend_y + swatch_h + 66)
     height = bottom + 16
@@ -139,10 +145,11 @@ def _class_labels(breaks: list[float], spec: MapSpec) -> list[str]:
     def num(value: float) -> str:
         return fr_num(value, spec.decimals)
 
-    labels = [f"Moins de {num(breaks[0])}"]
+    # Insee's own wording, verbatim from hc_classes_libelles: lowercase, "ou plus" at the top.
+    labels = [f"moins de {num(breaks[0])}"]
     for low, high in zip(breaks, breaks[1:], strict=False):
-        labels.append(f"De {num(low)} à moins de {num(high)}")
-    labels.append(f"{num(breaks[-1])} et plus")
+        labels.append(f"de {num(low)} à moins de {num(high)}")
+    labels.append(f"{num(breaks[-1])} ou plus")
     return labels
 
 

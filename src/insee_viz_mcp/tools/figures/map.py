@@ -31,6 +31,8 @@ async def render_map(
     thresholds: list[float] | None = None,
     decimals: int = 0,
     value_suffix: str | None = None,
+    ramp: Literal["blue", "red", "green", "ochre"] = "blue",
+    credit: str | None = None,
     publisher: Publisher = Depends(get_publisher),
     inline_app: bool = Depends(app_extension_declared),
 ) -> ToolResult:
@@ -48,6 +50,8 @@ async def render_map(
         thresholds: Explicit class bounds instead of `method` (length classes-1).
         decimals: Decimals shown in the legend.
         value_suffix: Suffix appended to legend values, e.g. '%' or ' hab./km²'.
+        ramp: Sequential ramp; Insee runs blue, red, green and ochre, and picks per publication.
+        credit: Credit line under the legend; defaults to '©IGN-Insee' when the source names Insee.
     """
     try:
         spec = MapSpec(
@@ -59,6 +63,8 @@ async def render_map(
             thresholds=thresholds,
             decimals=decimals,
             value_suffix=value_suffix,
+            ramp=ramp,
+            credit=credit,
         )
     except ValidationError as exc:
         raise rejected_contract(exc) from exc

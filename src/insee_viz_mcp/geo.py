@@ -85,3 +85,20 @@ def bounds(level: str = "departement") -> tuple[float, float, float, float]:
 
 def names(level: str = "departement") -> dict[str, str]:
     return {str(f["properties"].get("code", "")).strip(): f["properties"].get("nom", "") for f in features(level)}
+
+
+def centroids(level: str = "departement") -> dict[str, tuple[float, float]]:
+    """An interior point per territory, for symbol maps.
+
+    The centre of the largest polygon's bounding box: a simplified contour's vertex average can fall
+    outside a crescent-shaped department, and a bubble placed in the sea is worse than a rough centre.
+    """
+    out: dict[str, tuple[float, float]] = {}
+    for code, polygons in paths(level):
+        if not polygons:
+            continue
+        biggest = max(polygons, key=lambda poly: sum(len(ring) for ring in poly))
+        xs = [x for ring in biggest for x, _ in ring]
+        ys = [y for ring in biggest for _, y in ring]
+        out[code] = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+    return out

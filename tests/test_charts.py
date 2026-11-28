@@ -148,8 +148,8 @@ def test_map_renders_all_departments_and_legend():
     root = ET.fromstring(svg)
     assert root.tag.endswith("svg")
     assert svg.count('<path d="M') >= 90  # every department is drawn
-    assert "Moins de 10" in svg
-    assert "40 et plus" in svg
+    assert "moins de 10" in svg
+    assert "40 ou plus" in svg
     assert "non disponible" in svg
     assert "Source" in svg
 
