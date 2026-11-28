@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from .. import geo
 from ..models.figures import MapSpec
-from ..style import BLUE_CLASSES, MARGIN, MUTED, NO_DATA, WIDTH, fr_num
+from ..style import DEFAULT_THEME, MARGIN, MUTED, NO_DATA, WIDTH, fr_num, ramp
 from ..svgkit import document, header, notes, rect, text
 
 MAP_H = 610.0
@@ -33,33 +33,7 @@ def class_breaks(spec: MapSpec, values: list[float]) -> list[float]:
     return [lo + step * i for i in range(1, spec.classes)]
 
 
-def _palette(n: int) -> list[str]:
-    if n == 5:
-        return BLUE_CLASSES
-    if n < 5:
-        idx = [round(i * (len(BLUE_CLASSES) - 1) / (n - 1)) for i in range(n)]
-        return [BLUE_CLASSES[i] for i in idx]
-    # more classes than the base ramp: interpolate a darker tail
-    out = list(BLUE_CLASSES)
-    while len(out) < n:
-        out.insert(len(out) - 1, "#0E3A6B")
-    return out[:n]
-
-
-def _hex_to_rgb(color: str) -> tuple[int, int, int]:
-    return tuple(int(color[i : i + 2], 16) for i in (1, 3, 5))  # type: ignore[return-value]
-
-
-def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
-    return f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
-
-
-def _mix(a: str, b: str, t: float) -> str:
-    ra, rb = _hex_to_rgb(a), _hex_to_rgb(b)
-    return _rgb_to_hex(tuple(round(ra[i] + (rb[i] - ra[i]) * t) for i in range(3)))  # type: ignore[arg-type]
-
-
-def render_map(spec: MapSpec) -> str:
+def render_map(spec: MapSpec, th=DEFAULT_THEME, hue: str = "blue") -> str:
     meta = spec.meta
     codes = {str(r.code).strip().upper(): r for r in spec.rows}
     all_paths = geo.paths(spec.level)
@@ -67,7 +41,7 @@ def render_map(spec: MapSpec) -> str:
     if not values:
         raise ValueError("no numeric values to map")
     breaks = class_breaks(spec, values)
-    palette = _palette(spec.classes)
+    palette = ramp(spec.classes, hue, th)
 
     def class_of(value: float) -> int:
         for i, bound in enumerate(breaks):
@@ -145,7 +119,18 @@ def render_map(spec: MapSpec) -> str:
 
     note_svg, bottom = notes(meta, legend_y + swatch_h + 66)
     height = bottom + 16
-    return document("".join(parts) + note_svg, height, meta.title)
+    return document("".join(parts) + note_svg, height, meta.title, desc=_description(meta))
+
+
+def _description(meta) -> str:
+    """What a screen reader should hear: the title, the reading, and the source."""
+    bits = [meta.title]
+    if meta.unit:
+        bits.append(meta.unit)
+    if meta.lecture:
+        bits.append(f"Lecture : {meta.lecture}")
+    bits.append(f"Source : {meta.source}")
+    return ". ".join(bits)
 
 
 def _class_labels(breaks: list[float], spec: MapSpec) -> list[str]:

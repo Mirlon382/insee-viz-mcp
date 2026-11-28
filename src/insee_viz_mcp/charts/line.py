@@ -8,8 +8,8 @@ import re
 from statistics import median
 
 from ..models.figures import LineSpec, Series
-from ..style import AXIS, GRID, MARGIN, MUTED, SERIES, WIDTH, axis_num, esc, nice_ticks
-from ..svgkit import baseline, document, header, line, notes, text
+from ..style import AXIS, DEFAULT_THEME, GRID, MARGIN, MUTED, WIDTH, axis_num, esc, nice_ticks, series_colors
+from ..svgkit import baseline, document, header, legend, line, notes, text
 
 PLOT_H = 320.0
 PERIOD_MONTH = re.compile(r"^(\d{4})-(\d{2})$")
@@ -35,9 +35,10 @@ def _to_ordinal(value: str) -> float | None:
         return None
 
 
-def render_line(spec: LineSpec) -> str:
+def render_line(spec: LineSpec, th=DEFAULT_THEME) -> str:
     meta = spec.meta
     series: list[Series] = list(spec.series)
+    colors = series_colors(len(series), th)
 
     # -- x domain -----------------------------------------------------------
     raw_x = [p.x for s in series for p in s.points]
@@ -106,13 +107,17 @@ def render_line(spec: LineSpec) -> str:
 
     # -- legend (only when there is no room for end labels) ------------------
     if not end_labels:
-        cursor = MARGIN
-        for i, s in enumerate(series):
-            parts.append(line(cursor, top - 6, cursor + 18, top - 6, color=SERIES[i % len(SERIES)], width=2.5))
-            parts.append(text(cursor + 24, top - 2, s.label, size=11.5))
-            cursor += 24 + len(s.label) * 6.3 + 20
-        top += 16
-        plot_bottom += 16
+        block = legend(
+            [(s.label, colors[i]) for i, s in enumerate(series)],
+            MARGIN,
+            top + 2,
+            WIDTH - 2 * MARGIN,
+            shape="line",
+            th=th,
+        )
+        parts.extend(block.parts)
+        top += block.height + 4
+        plot_bottom += block.height + 4
 
     # -- grid + y labels ----------------------------------------------------
     for tick in ticks:
@@ -151,7 +156,7 @@ def render_line(spec: LineSpec) -> str:
     # -- series -------------------------------------------------------------
     labels_to_place: list[tuple[float, int]] = []
     for i, s in enumerate(series):
-        color = SERIES[i % len(SERIES)]
+        color = colors[i]
         points = sorted(s.points, key=lambda p: xpos(p.x))
         coords = [(px(p.x), sy(p.y)) for p in points]
 
@@ -198,10 +203,21 @@ def render_line(spec: LineSpec) -> str:
             available = int((label_room - 18) / 6.2)
             if len(label) > available:
                 label = label[: max(available - 1, 4)].rstrip() + "…"
-            parts.append(text(plot_x1 + 10, target, label, size=11.5, fill=SERIES[i % len(SERIES)]))
+            parts.append(text(plot_x1 + 10, target, label, size=11.5, fill=colors[i]))
 
     note_svg, bottom = notes(meta, plot_bottom + 42)
-    return document("".join(parts) + note_svg, bottom + 16, meta.title)
+    return document("".join(parts) + note_svg, bottom + 16, meta.title, desc=_description(meta))
+
+
+def _description(meta) -> str:
+    """What a screen reader should hear: the title, the reading, and the source."""
+    bits = [meta.title]
+    if meta.unit:
+        bits.append(meta.unit)
+    if meta.lecture:
+        bits.append(f"Lecture : {meta.lecture}")
+    bits.append(f"Source : {meta.source}")
+    return ". ".join(bits)
 
 
 def _x_ticks(raw_x, temporal: bool, monthly: bool) -> list[tuple[float, str]]:

@@ -10,21 +10,20 @@ from __future__ import annotations
 from ..models.figures import BarSpec
 from ..style import (
     AXIS,
-    BAR_MAIN,
-    BAR_SOFT,
+    DEFAULT_THEME,
     GRID,
     MARGIN,
     MUTED,
     NBSP_NARROW,
-    SERIES,
     WIDTH,
     axis_num,
     esc,
     fr_num,
     nice_ticks,
+    series_colors,
     wrap,
 )
-from ..svgkit import baseline, document, header, line, notes, rect, text
+from ..svgkit import baseline, document, header, legend, line, notes, rect, text
 
 ROW_H = 30.0
 GROUP_BAR_H = 15.0
@@ -54,11 +53,12 @@ def _series_names(rows) -> list[str]:
     return list(dict.fromkeys(r.series for r in rows if r.series))
 
 
-def render_bars(spec: BarSpec) -> str:
+def render_bars(spec: BarSpec, th=DEFAULT_THEME) -> str:
     meta = spec.meta
     rows = list(spec.rows)
     names = _series_names(rows)
     grouped = bool(names)
+    colors = series_colors(max(len(names), 1), th)
     labels = list(dict.fromkeys(r.label for r in rows))
 
     if spec.sort != "none":
@@ -73,12 +73,15 @@ def render_bars(spec: BarSpec) -> str:
     top = head.height
 
     if grouped:
-        cursor = MARGIN
-        for i, name in enumerate(names):
-            parts.append(rect(cursor, top - 8, 10, 10, SERIES[i % len(SERIES)]))
-            parts.append(text(cursor + 16, top + 1, name, size=11.5))
-            cursor += 16 + len(name) * 6.3 + 18
-        top += 24
+        block = legend(
+            [(name, colors[i]) for i, name in enumerate(names)],
+            MARGIN,
+            top + 10,
+            WIDTH - 2 * MARGIN,
+            th=th,
+        )
+        parts.extend(block.parts)
+        top += block.height + 6
 
     values = [r.value for r in rows]
     data_lo = min(0.0, min(values))
@@ -130,7 +133,7 @@ def render_bars(spec: BarSpec) -> str:
                             y,
                             abs(sx(value) - sx(0)),
                             GROUP_BAR_H,
-                            SERIES[k % len(SERIES)],
+                            colors[k],
                             f"{lab} — {name}",
                             spec,
                             value,
@@ -138,9 +141,9 @@ def render_bars(spec: BarSpec) -> str:
                     )
             else:
                 value = next(r.value for r in rows if r.label == lab)
-                color = BAR_MAIN
+                color = th.bar_main
                 if spec.highlight:
-                    color = BAR_MAIN if lab == spec.highlight else BAR_SOFT
+                    color = th.bar_main if lab == spec.highlight else th.bar_soft
                 parts.append(
                     _bar_geom(min(sx(0), sx(value)), cy - 9, abs(sx(value) - sx(0)), 18, color, lab, spec, value)
                 )
@@ -185,7 +188,7 @@ def render_bars(spec: BarSpec) -> str:
                             min(sy(0), sy(value)),
                             inner - 3,
                             abs(sy(value) - sy(0)),
-                            SERIES[k % len(SERIES)],
+                            colors[k],
                             f"{lab} — {name}",
                             spec,
                             value,
@@ -193,7 +196,7 @@ def render_bars(spec: BarSpec) -> str:
                     )
             else:
                 value = next(r.value for r in rows if r.label == lab)
-                color = BAR_MAIN if (not spec.highlight or lab == spec.highlight) else BAR_SOFT
+                color = th.bar_main if (not spec.highlight or lab == spec.highlight) else th.bar_soft
                 parts.append(
                     _bar_geom(
                         cx - bar_w / 2, min(sy(0), sy(value)), bar_w, abs(sy(value) - sy(0)), color, lab, spec, value
@@ -205,7 +208,18 @@ def render_bars(spec: BarSpec) -> str:
                 parts.append(text(cx, plot_bottom + 18 + j * 13, chunk, size=11, fill=MUTED, anchor="middle"))
 
     note_svg, bottom = notes(meta, plot_bottom + 36)
-    return document("".join(parts) + note_svg, bottom + 16, meta.title)
+    return document("".join(parts) + note_svg, bottom + 16, meta.title, desc=_description(meta))
+
+
+def _description(meta) -> str:
+    """What a screen reader should hear: the title, the reading, and the source."""
+    bits = [meta.title]
+    if meta.unit:
+        bits.append(meta.unit)
+    if meta.lecture:
+        bits.append(f"Lecture : {meta.lecture}")
+    bits.append(f"Source : {meta.source}")
+    return ". ".join(bits)
 
 
 def _bar_geom(x, y, w, h, color, tooltip, spec, value) -> str:
