@@ -1,4 +1,4 @@
-"""`render_line`: up to four dated series, direct end labels, no false axis drama.
+"""`render_line`: up to nine dated series, an optional second axis, direct end labels.
 
 The chart builder already refuses to interpolate a gap and prints a label at the end of each line.
 What is left here is the editorial check that a *level* (euros, jobs, inhabitants) must be drawn
@@ -33,16 +33,25 @@ async def render_line(
     reference: float | None = None,
     reference_label: str | None = None,
     end_labels: bool = True,
+    y_title: str | None = None,
+    y2_title: str | None = None,
+    y2_min: float | None = None,
+    y2_max: float | None = None,
+    y2_decimals: int | None = None,
+    log: bool = False,
     publisher: Publisher = Depends(get_publisher),
     inline_app: bool = Depends(app_extension_declared),
 ) -> ToolResult:
-    """Render an Insee-style line chart for up to four time series.
+    """Render an Insee-style line chart for one to nine time series.
 
     Use when the data has an ordered time dimension. Periods are ISO-like:
-    '2023' (year), '2023-01' (month), '2023-T1' (quarter).
+    '2023' (year), '2023-01' (month), '2023-T1' (quarter). Past four series the
+    legend takes over from the end labels, and a series can be read on a second
+    value axis when its unit differs from the others.
 
     Args:
-        series: One to four series, each with a label and dated points.
+        series: One to nine series, each with a label, dated points and an optional
+            `axis` ('left' by default, 'right' for another unit).
         meta: Editorial metadata; title, source and unit are required for publication.
         y_zero: Force the y axis to start at zero (levels such as counts or euros).
         y_min: Imposed lower bound.
@@ -50,7 +59,13 @@ async def render_line(
         decimals: Decimals on the y axis and reference line.
         reference: Optional horizontal reference value (average, target).
         reference_label: Label printed on the reference line.
-        end_labels: Label each line at its right end instead of a legend.
+        end_labels: Label each line at its right end instead of a legend (up to four series).
+        y_title: Unit printed at the top of the left axis, e.g. 'indice base 100 en 2019'.
+        y2_title: Unit printed at the top of the right axis, e.g. 'contributions en points'.
+        y2_min: Imposed lower bound for the right axis.
+        y2_max: Imposed upper bound for the right axis.
+        y2_decimals: Decimals of the right axis; defaults to `decimals`.
+        log: Logarithmic value axis; every value must be strictly positive.
     """
     try:
         spec = LineSpec(
@@ -63,13 +78,19 @@ async def render_line(
             reference=reference,
             reference_label=reference_label,
             end_labels=end_labels,
+            y_title=y_title,
+            y2_title=y2_title,
+            y2_min=y2_min,
+            y2_max=y2_max,
+            y2_decimals=y2_decimals,
+            log=log,
         )
     except ValidationError as exc:
         raise rejected_contract(exc) from exc
 
     svg = draw_line(spec)
     warnings = editorial_warnings(meta)
-    if not spec.y_zero and meta.unit and LEVEL_UNIT.search(meta.unit):
+    if not spec.y_zero and not spec.log and meta.unit and LEVEL_UNIT.search(meta.unit):
         warnings.append("meta.unit describes a level: set y_zero=true so the axis does not exaggerate variations.")
     published = await publisher.publish(svg, meta)
 

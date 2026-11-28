@@ -1,5 +1,12 @@
 """Line chart in Insee house style: horizontal gridlines only, direct
-end-of-line labels, time-proportional x axis."""
+end-of-line labels, time-proportional x axis.
+
+Two things a public figure needs and a prototype did not. First, series count: Insee prints
+figures with five, six and seven lines, so the cap is nine and the legend wraps rather than
+dropping series. Second, a second value axis -- Insee's economic figures routinely plot a level
+on the left and a contribution in points on the right, and a single-axis engine cannot say that
+without lying about one of the two units.
+"""
 
 from __future__ import annotations
 
@@ -8,10 +15,24 @@ import re
 from statistics import median
 
 from ..models.figures import LineSpec, Series
-from ..style import AXIS, DEFAULT_THEME, GRID, MARGIN, MUTED, WIDTH, axis_num, esc, nice_ticks, series_colors
+from ..style import (
+    AXIS,
+    DEFAULT_THEME,
+    GRID,
+    MARGIN,
+    MUTED,
+    WIDTH,
+    axis_num,
+    esc,
+    nice_ticks,
+    series_colors,
+    text_width,
+)
 from ..svgkit import baseline, document, header, legend, line, notes, text
 
 PLOT_H = 320.0
+# Room for the right-hand axis: its tick labels sit outside the plot, not on the canvas edge.
+RIGHT_AXIS_ROOM = 58.0
 PERIOD_MONTH = re.compile(r"^(\d{4})-(\d{2})$")
 PERIOD_QUARTER = re.compile(r"^(\d{4})-[TQ]([1-4])$")
 PERIOD_YEAR = re.compile(r"^(\d{4})$")
@@ -35,10 +56,33 @@ def _to_ordinal(value: str) -> float | None:
         return None
 
 
+def _log_ticks(lo: float, hi: float) -> list[float]:
+    """Decade ticks that cover [lo, hi]; thinned when the span is many decades."""
+    first, last = math.floor(math.log10(lo)), math.ceil(math.log10(hi))
+    decades = list(range(first, last + 1))
+    step = max(1, math.ceil(len(decades) / 6))
+    return [10.0**d for d in decades[::step]]
+
+
+def _scale(lo: float, hi: float, log: bool):
+    """A y-scale: data value -> pixel, optionally through log10."""
+    f = (lambda v: math.log10(v)) if log else (lambda v: v)
+    a, b = f(lo), f(hi)
+
+    def y(value: float, top: float, bottom: float) -> float:
+        if b == a:
+            return bottom
+        return bottom - (f(value) - a) / (b - a) * (bottom - top)
+
+    return y
+
+
 def render_line(spec: LineSpec, th=DEFAULT_THEME) -> str:
     meta = spec.meta
     series: list[Series] = list(spec.series)
     colors = series_colors(len(series), th)
+    left = [s for s in series if s.axis != "right"]
+    right = [s for s in series if s.axis == "right"]
 
     # -- x domain -----------------------------------------------------------
     raw_x = [p.x for s in series for p in s.points]
@@ -60,34 +104,51 @@ def render_line(spec: LineSpec, th=DEFAULT_THEME) -> str:
             return _to_ordinal(value)  # type: ignore[return-value]
         return cat_index[str(value)]
 
-    # -- y domain -----------------------------------------------------------
-    values = [p.y for s in series for p in s.points]
-    if spec.reference is not None:
-        values.append(spec.reference)
-    lo, hi = min(values), max(values)
-    if spec.y_zero:
-        lo = min(lo, 0.0)
-    if spec.y_min is not None:
-        lo = spec.y_min
-    if spec.y_max is not None:
-        hi = spec.y_max
-    if hi == lo:
-        hi = lo + 1
-    # no artificial padding: the ticks themselves set the frame, so the axis
-    # opens on a round value instead of wasting a whole class of empty space
-    ticks = nice_ticks(lo, hi, 6)
-    lo, hi = ticks[0], ticks[-1]
+    # -- y domains ----------------------------------------------------------
+    def domain(items: list[Series], ymin: float | None, ymax: float | None, *, zero: bool):
+        values = [p.y for s in items for p in s.points]
+        lo, hi = min(values), max(values)
+        if zero and not spec.log:
+            lo = min(lo, 0.0)
+        if ymin is not None:
+            lo = ymin
+        if ymax is not None:
+            hi = ymax
+        if spec.log:
+            lo, hi = max(lo, 1e-12), hi
+            ticks = _log_ticks(lo, hi)
+            return ticks[0], ticks[-1], ticks
+        if hi == lo:
+            hi = lo + 1
+        ticks = nice_ticks(lo, hi, 6)
+        return ticks[0], ticks[-1], ticks
 
-    end_labels = spec.end_labels and len(series) <= 4
+    left_values = [p.y for s in left for p in s.points]
+    if spec.reference is not None:
+        left_values.append(spec.reference)
+    if not left_values:  # only right-axis series: still needs a frame
+        left_values = [p.y for s in series for p in s.points]
+    lo, hi, ticks = domain(left, spec.y_min, spec.y_max, zero=spec.y_zero)
+    if not left:
+        lo, hi, ticks = domain(series, spec.y_min, spec.y_max, zero=spec.y_zero)
+    r_lo = r_hi = 0.0
+    r_ticks: list[float] = []
+    if right:
+        r_lo, r_hi, r_ticks = domain(right, spec.y2_min, spec.y2_max, zero=False)
+
+    end_labels = spec.end_labels and len(series) <= 4 and not right
     head = header(meta)
     parts: list[str] = list(head.parts)
     top = head.height + 10
-    # reserve just enough room for the end labels, capped so the plot keeps its width
+
+    # -- horizontal room ----------------------------------------------------
     label_room = 0.0
     if end_labels:
-        longest = max((len(s.label) for s in series), default=6)
-        label_room = min(max(longest * 6.4 + 24, 110), 260)
-    plot_x0, plot_x1 = MARGIN + 54, WIDTH - (label_room or MARGIN)
+        longest = max((text_width(s.label, 11.5) for s in series), default=40.0)
+        label_room = min(max(longest + 30, 110), 300)
+    right_room = RIGHT_AXIS_ROOM if right else 0.0
+    plot_x0 = MARGIN + 54
+    plot_x1 = WIDTH - (label_room or right_room or MARGIN)
     plot_bottom = top + PLOT_H
 
     def px(value: str) -> float:
@@ -102,10 +163,12 @@ def render_line(spec: LineSpec, th=DEFAULT_THEME) -> str:
             return plot_x0
         return plot_x0 + (ordinal - d0) / (d1 - d0) * (plot_x1 - plot_x0)
 
-    def sy(value: float) -> float:
-        return plot_bottom - (value - lo) / (hi - lo) * (plot_bottom - top)
+    if spec.y_title:
+        parts.append(text(plot_x0, top - 6, spec.y_title, size=11, fill=MUTED))
+    if spec.y2_title and right:
+        parts.append(text(plot_x1, top - 6, spec.y2_title, size=11, fill=MUTED, anchor="end"))
 
-    # -- legend (only when there is no room for end labels) ------------------
+    # -- legend (only when end labels do not fit) ---------------------------
     if not end_labels:
         block = legend(
             [(s.label, colors[i]) for i, s in enumerate(series)],
@@ -119,12 +182,27 @@ def render_line(spec: LineSpec, th=DEFAULT_THEME) -> str:
         top += block.height + 4
         plot_bottom += block.height + 4
 
-    # -- grid + y labels ----------------------------------------------------
+    sy = _scale(lo, hi, spec.log)
+    sy_right = _scale(r_lo, r_hi, log=False) if right else None
+
+    # -- grid + left axis labels -------------------------------------------
     for tick in ticks:
-        y = sy(tick)
+        y = sy(tick, top, plot_bottom)
+        if y < top - 1 or y > plot_bottom + 1:
+            continue
         parts.append(line(plot_x0, y, plot_x1, y, color=GRID))
         parts.append(text(plot_x0 - 10, y + 4, axis_num(tick, spec.decimals), size=11, fill=MUTED, anchor="end"))
     parts.append(baseline(plot_bottom, plot_x0, plot_x1))
+
+    # -- right axis: ticks and labels only, no second set of gridlines ------
+    if right and sy_right is not None:
+        r_dec = spec.y2_decimals if spec.y2_decimals is not None else spec.decimals
+        for tick in r_ticks:
+            y = sy_right(tick, top, plot_bottom)
+            if y < top - 1 or y > plot_bottom + 1:
+                continue
+            parts.append(line(plot_x1, y, plot_x1 + 5, y, color=AXIS))
+            parts.append(text(plot_x1 + 9, y + 4, axis_num(tick, r_dec), size=11, fill=MUTED, anchor="start"))
 
     # -- x ticks ------------------------------------------------------------
     for position, label in _x_ticks(raw_x, temporal, monthly):
@@ -140,7 +218,7 @@ def render_line(spec: LineSpec, th=DEFAULT_THEME) -> str:
 
     # -- reference line -----------------------------------------------------
     if spec.reference is not None:
-        y = sy(spec.reference)
+        y = sy(spec.reference, top, plot_bottom)
         parts.append(line(plot_x0, y, plot_x1, y, color="#8A8A8A", width=1, dash="5 4"))
         parts.append(
             text(
@@ -157,8 +235,9 @@ def render_line(spec: LineSpec, th=DEFAULT_THEME) -> str:
     labels_to_place: list[tuple[float, int]] = []
     for i, s in enumerate(series):
         color = colors[i]
+        scale = sy_right if (s.axis == "right" and sy_right is not None) else sy
         points = sorted(s.points, key=lambda p: xpos(p.x))
-        coords = [(px(p.x), sy(p.y)) for p in points]
+        coords = [(px(p.x), scale(p.y, top, plot_bottom)) for p in points]
 
         # a genuine hole in the series breaks the line
         step = (
@@ -200,7 +279,7 @@ def render_line(spec: LineSpec, th=DEFAULT_THEME) -> str:
                 target = placed[-1] + 16
             placed.append(target)
             label = series[i].label
-            available = int((label_room - 18) / 6.2)
+            available = int((label_room - 18) / text_width("n", 11.5))
             if len(label) > available:
                 label = label[: max(available - 1, 4)].rstrip() + "…"
             parts.append(text(plot_x1 + 10, target, label, size=11.5, fill=colors[i]))
