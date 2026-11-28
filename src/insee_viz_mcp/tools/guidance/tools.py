@@ -40,6 +40,8 @@ def recommend_chart(columns: list[ColumnProfile], row_count: int, goal: str | No
         return _map_advice(header, geo_cols[0])
     if date_cols and num_cols:
         return _line_advice(header, date_cols[0], num_cols[0])
+    if goal and _asks_for_contribution(goal) and (date_cols or cat_cols) and len(num_cols) >= 2:
+        return _combo_advice(header, (date_cols or cat_cols)[0], num_cols)
     if cat_cols and num_cols:
         return _bars_advice(header, cat_cols[0], num_cols[0], goal)
     if len(num_cols) >= 2:
@@ -127,6 +129,24 @@ def _scatter_advice(header: str, x: ColumnProfile, y: ColumnProfile, goal: str |
         "Contrôles : même unité et même millésime pour tous les points, pas de doublon agrégé silencieusement. "
         "En dessous d'une dizaine de points, un tableau dit davantage." + EDITORIAL_CONTRACT
     )
+
+
+def _combo_advice(header: str, category, num_cols) -> str:
+    return (
+        f"{header}\n\n**Figure : colonnes et courbe** → `render_combo`\n\n"
+        f"Pourquoi : une contribution se lit en colonnes empilées (les composantes, en points) avec le total "
+        f"en courbe sur l'axe de droite (`{num_cols[0].name}` et suivants). Insee en publie 18 dans notre "
+        "échantillon ; dessiner les composantes côte à côte perdrait le total.\n\n"
+        "Contrat : `rows=[{label, value, series}]` + `series=[{name, mark, axis}]` (`mark` : column|line|area|scatter), "
+        "`stacking='normal'`, `y_title` / `y2_title` pour les unités.\n"
+        "Contrôles : les composantes doivent sommer au total, et l'axe de droite ne sert qu'à une unité différente."
+        + EDITORIAL_CONTRACT
+    )
+
+
+def _asks_for_contribution(goal: str) -> bool:
+    lowered = goal.lower()
+    return any(word in lowered for word in ("contribution", "contribue", "moteur", "tire la croissance"))
 
 
 def _asks_for_parts(goal: str) -> bool:

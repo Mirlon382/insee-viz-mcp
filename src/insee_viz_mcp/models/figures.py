@@ -250,3 +250,65 @@ class ScatterSpec(BaseModel):
     show_labels: bool = Field(
         default=True, description="Print the name of each labelled point, when it does not collide."
     )
+
+
+class ComboSeries(BaseModel):
+    """The drawing metadata of one series in a combo figure."""
+
+    name: str = Field(..., description="Series name, as it appears in the legend and on the rows.")
+    mark: Literal["column", "line", "area", "scatter"] = Field(
+        "column", description="How this series is drawn: a column, a line, a stacked area, or a dot per category."
+    )
+    axis: Literal["left", "right"] = Field(
+        "left", description="Value axis it is read against; 'right' for a series in another unit."
+    )
+
+
+class ComboRow(BaseModel):
+    label: str = Field(..., description="Category on the horizontal axis (period, group, year).")
+    value: float = Field(..., description="Value for that category and series.")
+    series: str = Field(..., description="Which series this value belongs to; must be declared in `series`.")
+
+
+class ComboSpec(BaseModel):
+    rows: list[ComboRow] = Field(..., min_length=2, max_length=200)
+    series: list[ComboSeries] = Field(
+        ...,
+        min_length=2,
+        max_length=9,
+        description="One entry per series: its name, its mark and its axis. Every series in `rows` must be declared.",
+    )
+    meta: FigureMeta
+    stacking: Literal["none", "normal", "percent"] = Field(
+        "none", description="Stacking applies to the column (or area) series: the parts of a whole."
+    )
+    y_zero: bool = Field(default=True, description="Force the left axis to start at zero.")
+    y_min: float | None = Field(None, description="Imposed lower bound for the left axis.")
+    y_max: float | None = Field(None, description="Imposed upper bound for the left axis.")
+    y2_min: float | None = Field(None, description="Imposed lower bound for the right axis.")
+    y2_max: float | None = Field(None, description="Imposed upper bound for the right axis.")
+    decimals: int = Field(1, ge=0, le=3)
+    y2_decimals: int | None = Field(None, ge=0, le=3, description="Decimals of the right axis; defaults to `decimals`.")
+    value_suffix: str | None = Field(None, description="Suffix appended to values in tooltips, e.g. '%' or ' points'.")
+    y_title: str | None = Field(None, description="Unit printed at the top of the left axis.")
+    y2_title: str | None = Field(None, description="Unit printed at the top of the right axis.")
+
+    @model_validator(mode="after")
+    def _combo_consistency(self) -> ComboSpec:
+        names = [s.name for s in self.series]
+        if len(set(names)) != len(names):
+            raise ValueError("two series share the same name: the legend and the rows would collide")
+        unknown = sorted({r.series for r in self.rows} - set(names))
+        if unknown:
+            raise ValueError(
+                f"these series appear in `rows` but not in `series`: {', '.join(unknown)}. "
+                "Declare each one with its mark and axis."
+            )
+        empty = [n for n in names if not any(r.series == n for r in self.rows)]
+        if empty:
+            raise ValueError(f"these series have no row: {', '.join(empty)}. Remove them or add their values.")
+        if any(s.axis == "right" for s in self.series) and all(s.axis == "right" for s in self.series):
+            raise ValueError("a right axis needs at least one series on the left axis")
+        if self.stacking != "none" and not any(s.mark in {"column", "area"} for s in self.series):
+            raise ValueError("stacking needs at least one column or area series to stack")
+        return self
