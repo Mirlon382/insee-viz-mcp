@@ -53,6 +53,14 @@ class Settings(BaseSettings):
     # Rate limiting ----------------------------------------------------------------------------------------------------
     rate_limit_max_requests: int = 100
     rate_limit_window_minutes: int = 1
+    # How many figures may be rendered at once. Rasterising is CPU-bound (~150 ms/figure), and a
+    # single-replica pod that starts twenty at once is the one failure the rate limiter cannot see.
+    max_concurrent_renders: int = 2
+
+    # Auth -------------------------------------------------------------------------------------------------------------
+    # Unset: the server answers anyone who can reach it (the local case). Set: every MCP request
+    # must carry `Authorization: Bearer <token>`, checked in constant time.
+    auth_token: str | None = None
 
     # Logging ----------------------------------------------------------------------------------------------------------
     log_level: str = "INFO"

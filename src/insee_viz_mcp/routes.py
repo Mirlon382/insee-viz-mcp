@@ -19,9 +19,10 @@ import logging
 from pathlib import Path
 
 from starlette.requests import Request
-from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 
+from . import metrics
 from .settings import Settings
 from .style import esc
 
@@ -63,10 +64,14 @@ def register_routes(app, settings: Settings) -> None:
     async def healthz(_: Request) -> Response:
         return JSONResponse({"status": "ok", "figures": _count_figures(out_dir)})
 
+    async def metrics_endpoint(_: Request) -> Response:
+        return PlainTextResponse(metrics.render_text(), media_type="text/plain; version=0.0.4")
+
     app.router.routes.extend(
         [
             Route("/f/{name}", figure, methods=["GET"]),
             Route("/healthz", healthz, methods=["GET"]),
+            Route("/metrics", metrics_endpoint, methods=["GET"]),
         ]
     )
 
