@@ -1,6 +1,6 @@
 # Insee figures — an MCP app that keeps an LLM inside Insee's visual grammar
 
-**Three figure forms, one editorial contract, zero chart junk — rendered server-side so the model cannot improvise.**
+**Seven figure forms measured from Insee's own publications, one editorial contract, zero chart junk — rendered server-side so the model cannot improvise.**
 
 [![CI](https://github.com/Mirlon382/insee-viz-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Mirlon382/insee-viz-mcp/actions/workflows/ci.yml)
 [![image](https://img.shields.io/badge/image-mirlon382%2Finsee--viz--mcp-blue)](https://hub.docker.com/r/mirlon382/insee-viz-mcp)
@@ -9,11 +9,35 @@
 ![The figure viewer inside an MCP Apps host](docs/app-view.png)
 
 Ask a general-purpose LLM for "a chart" and you get a gradient donut with a
-truncated axis. Insee publishes **three forms and nothing else**, each wrapped in
-the same editorial block (`Lecture / Champ / Source`). This MCP server encodes
-that grammar: it picks the form from the shape of the data, validates the
-metadata, and renders deterministic SVG. The model chooses nothing visual — it
-fills a typed contract.
+truncated axis. This server answers with the forms Insee actually publishes,
+each wrapped in the same editorial block (`Lecture / Champ / Source`): it picks
+the form from the shape of the data, validates the metadata, and renders
+deterministic SVG. The model chooses nothing visual — it fills a typed contract.
+
+The set of forms is not a guess. Every figure on insee.fr is a Highcharts spec served as XML at
+`/fr/graphique/xml/<article>/figure<N>`, so the house grammar can be counted instead of imitated.
+Harvesting **232 figures from 116 publications** gives:
+
+| Form | Figures | Share |
+|---|---|---|
+| Courbe (line) | 53 | 23 % |
+| Barres horizontales (14 stacked) | 48 | 21 % |
+| Colonnes verticales (12 stacked) | 41 | 18 % |
+| Carte choroplèthe | 40 | 17 % |
+| Combo colonnes + courbe, second axis | 18 | 8 % |
+| Carte en symboles proportionnels | 9 | 4 % |
+| Combo colonnes + nuage | 9 | 4 % |
+| Nuage de points | 7 | 3 % |
+| Aires empilées | 3 | 1 % |
+| Barres + nuage / radar | 4 | 2 % |
+
+Series per figure: 4 → 43, 5 → 38, 6 → 10, 7 → 12, 8–9 → 6. **47 % of published figures carry four
+series or more**, which is why this server accepts nine lines and eight grouped bars instead of the
+prototype's four and three. **19 % are stacked**, and **none of the 232 is a pie chart**.
+
+Every renderer is audited against the figure it copies — the article id, the `hc_*` parameters that
+were reproduced, and what was left out: [`docs/conformity.md`](docs/conformity.md). What is done and
+what is next, with estimates: [`ROADMAP.md`](ROADMAP.md).
 
 **Unofficial.** This is not an Insee product and carries no endorsement: the figures imitate
 Insee's published grammar, and the optional `meta.brand` wordmark exists only for reproducing a
@@ -29,10 +53,14 @@ holds only the figure logic.
 
 | Data shape | Figure | Tool |
 |---|---|---|
-| one indicator + official geographic code | choropleth map, quantile classes or the publication's own thresholds | `render_map` |
-| one indicator + category | horizontal ranked bars, value printed at the bar end | `render_bars` |
-| one indicator + period | line chart, time-proportional axis, direct end labels | `render_line` |
-| two numerics, one row, a pie chart request | refused, with the reason and the alternative | `recommend_chart` |
+| one indicator + official geographic code | choropleth, four sequential ramps, quantile classes or the publication's own thresholds | `render_map` |
+| one volume + official geographic code | proportional-symbol map, area-scaled bubbles | `render_symbol_map` |
+| one indicator + category | horizontal ranked bars, value printed at the bar end, 2–8 series | `render_bars` |
+| parts of a whole + category | stacked or 100 % stacked bars/columns | `render_bars` (`stacking`) |
+| one indicator + period | line chart, time-proportional axis, direct end labels, up to 9 series, optional second axis and log scale | `render_line` |
+| components + a total in another unit | columns + line on a second axis, or stacked areas | `render_combo` |
+| two numerics | scatter, optional groups and fit line | `render_scatter` |
+| one row, a pie chart request | refused, with the reason and the alternative | `recommend_chart` |
 
 Every figure carries a title that states a result, the unit under the title, and
 a footer in Insee's order: `Lecture :` (one sentence with a value), `Champ :`
@@ -40,7 +68,7 @@ a footer in Insee's order: `Lecture :` (one sentence with a value), `Champ :`
 French typography is enforced by code: narrow no-break space as thousands
 separator, comma decimal, no trailing zero on axis labels.
 
-## Showcase — three prompts, three figures
+## Showcase — the three original prompts
 
 The screenshots below are the actual output of `examples/make_demo.py`, built
 from the Insee data files shipped in `examples/data/`.
@@ -110,13 +138,15 @@ known point, and a hole in the data breaks the line instead of interpolating it.
 The guide is as much a filter as a renderer. Real responses from
 `recommend_chart`:
 
-> **Hors périmètre.** Deux variables numériques appellent un nuage de points, que
-> ce prototype ne produit pas. Renvoyer un tableau trié, ou demander une
-> agrégation (moyenne par catégorie) pour passer en barres.
+> **Pas de camembert** : Insee n'en publie pas — zéro sur les 232 figures de
+> l'échantillon. Des barres classées montrent les mêmes parts et se comparent
+> exactement ; garder le cercle uniquement si le client l'exige explicitement.
 
-> **Pas de camembert** : Insee n'en publie pas. Des barres classées montrent les
-> mêmes parts et se comparent exactement ; garder le cercle uniquement si le
-> client l'exige explicitement.
+> **Pas de radar** : deux figures sur 232, et le format ne se lit pas sans
+> apprentissage. Une courbe, des barres ou un nuage disent la même chose.
+
+> **Carte de commune impossible** : la géométrie livrée est métropolitaine,
+> départements et régions. Une maille plus fine demande ses propres contours.
 
 And `render_bars` refuses to draw an unreadable wall of bars — a refusal the
 caller can act on, so it carries an error code:
@@ -142,23 +172,26 @@ moyenne 8,1 minutes ...'.
 | Tool | Arguments | Purpose |
 |---|---|---|
 | `recommend_chart` | `columns[{name,kind,distinct,example}]`, `row_count`, `goal?` | Chooses the form, returns the parameter contract and the pitfalls |
-| `render_map` | `rows[{code,value,name?}]`, `meta`, `level`, `classes`, `method`, `thresholds`, `decimals`, `value_suffix` | Choropleth of France (départements or régions) |
-| `render_bars` | `rows[{label,value,series?}]`, `meta`, `orientation`, `sort`, `highlight`, `show_values`, `decimals`, `value_suffix` | Single series or 2–3 grouped series |
-| `render_line` | `series[{label,points[{x,y}]}]`, `meta`, `y_zero`, `y_min/y_max`, `reference`, `end_labels` | 1–4 dated series |
+| `render_map` | `rows[{code,value,name?}]`, `meta`, `level`, `classes`, `method`, `thresholds`, `decimals`, `value_suffix`, `ramp`, `credit` | Choropleth (départements or régions), four ramps |
+| `render_symbol_map` | same rows, `hue`, `decimals`, `value_suffix`, `credit` | Proportional-symbol map for a volume |
+| `render_bars` | `rows[{label,value,series?}]`, `meta`, `orientation`, `sort`, `highlight`, `show_values`, `decimals`, `value_suffix`, `stacking` | 1 series, 2–8 grouped, or stacked (normal / 100 %) |
+| `render_line` | `series[{label,points[{x,y}],axis?}]`, `meta`, `y_zero`, `y_min/y_max`, `y2_*`, `reference`, `end_labels`, `y_title`/`y2_title`, `log` | 1–9 dated series, optional second axis and log scale |
+| `render_scatter` | `rows[{x,y,label?,group?}]`, `meta`, `x_title`/`y_title`, bounds, `fit`, `fit_label` | Two numerics, optional groups and fit line |
+| `render_combo` | `rows[{label,value,series}]`, `series[{name,mark,axis}]`, `meta`, `stacking`, `y*`, `y2*` | Columns + line on a second axis, stacked areas, scatter overlays |
 
 `meta` is `FigureMeta`: `title` and `source` required, `unit` strongly expected,
 `lecture`/`champ` recommended, optional `number` (`Figure 2 – …`) and `brand`.
 
-All four are registered `READ_ONLY` — they answer from their arguments, and the
-same call always yields the same figure. The three render tools also declare the
+All seven are registered `READ_ONLY` — they answer from their arguments, and the
+same call always yields the same figure. The six render tools also declare the
 MCP App resource, which is what lets a host render the viewer beside the answer.
 
 Two resources:
 
 - `insee://doctrine/figures` — the full doctrine: routing table, bans, editorial
   block, typography.
-- `ui://insee-viz/view.html` — the MCP App viewer (figure, data table, SVG
-  download, warnings).
+- `ui://insee-viz/view.html` — the MCP App viewer (figure, data table, PNG / SVG /
+  CSV links, permalink, warnings).
 
 And a prompt, `figure_insee(donnees, objectif?)`, that wraps the whole workflow
 for hosts that surface prompts.
@@ -173,7 +206,7 @@ cd insee-viz-mcp
 uv sync
 ```
 
-Build the three demo figures (writes SVG + PNG + `gallery.html`):
+Build the demo figures (writes SVG + PNG + `gallery.html`):
 
 ```bash
 uv run python examples/make_demo.py
@@ -208,6 +241,34 @@ Check what the server exposes without starting a session:
 ```bash
 uv run fastmcp inspect insee_viz_mcp.server:mcp
 ```
+
+## Downloads and permalinks
+
+A figure is not only an SVG string in the answer. Every render writes a content-addressed directory
+and returns URLs:
+
+```
+GET /f/<id>.svg | .png | .pdf | .csv | .json   immutable, cacheable for a year
+GET /f/<id>                                    permalink page with Open Graph tags
+GET /healthz | /metrics                        probes and Prometheus counters
+```
+
+`<id>` is the first 12 hex characters of the SHA-1 of the SVG, so the same figure always lands on the
+same URL, a second call costs nothing, and a link keeps working after a restart. What lands there:
+
+- `figure.svg` — the vector original, fonts as a stack;
+- `figure.png` — 1840 px twin, when `rsvg-convert` is installed;
+- `figure.pdf` — printable twin from the same rasteriser;
+- `data.csv` — the table behind the figure, behind a `;` separator for a French spreadsheet;
+- `figure.json` — title, unit, editorial block and table, machine-readable.
+
+Set `PUBLIC_BASE_URL` to the public origin and the URLs in the tool result point at it; leave it
+empty and they are relative, which only works same-origin. `FIGURE_TTL_HOURS` (72 by default) sweeps
+the directory; `0` keeps everything.
+
+The result also carries an `ImageContent` PNG block, so a client that renders neither an MCP App nor
+a filesystem path — ChatGPT in a text-only context, an editor without the extension — still shows
+the figure. Above `INSEE_VIZ_MAX_INLINE_PNG` bytes (600 kB default) the URL is returned instead.
 
 ### Register in Hermes
 
@@ -255,8 +316,8 @@ only difference, the tools are the same:
 
 The image serves Streamable HTTP on port 8000, runs as the non-root user `app`
 (uid 1000), writes rendered figures to `/data` — a declared volume, so you can
-bind or mount it — and carries `rsvg-convert` so the PNG twin of each figure is
-produced too.
+bind or mount it — and carries `rsvg-convert`, so each figure gets its PNG and
+PDF twins. `/healthz` is the probe endpoint; the Dockerfile healthcheck uses it.
 
 **podman (rootless)**
 
@@ -289,37 +350,32 @@ curl -s -X POST http://localhost:8000/mcp \
 ```
 
 The image builds with `uv sync --locked`, so `uv.lock` must be current (`uv lock`
-after changing dependencies). Its healthcheck opens a TCP connection rather than
-making an HTTP request: the MCP endpoint answers `400` without a session
+after changing dependencies). Its healthcheck hits `/healthz` rather than the MCP
+endpoint: the latter answers `400` without a session
 handshake, so an HTTP probe would fail on a healthy server.
 
 **Kubernetes**
 
-`k8s/manifest.yaml` contains the Service, the Deployment and the Ingress. Edit the
-namespace, the image and the hostname, then:
+`k8s/manifest.yaml` carries the ConfigMap, the PVC, the Deployment (one replica, `strategy: Recreate`),
+the Service and the Ingress, and [`docs/deploy.md`](docs/deploy.md) is the runbook: apply, verify,
+what the deployment guarantees, sizing, and a troubleshooting table.
 
 ```bash
 kubectl apply -f k8s/manifest.yaml
 ```
 
-Two values are not optional once you are behind an Ingress:
+Three values must agree or the failure is confusing:
 
-- `ALLOWED_HOSTS` must contain the hostname the Ingress routes, or host protection
-  returns `421` to every request.
-- `TRUSTED_PROXY_HOSTS` must include the Ingress controller (the manifest uses
-  `["*"]`, safe only because the pod is reachable exclusively through the
-  Ingress). Without it, uvicorn sees every request coming from the Ingress and
-  rate-limits all your users as one caller.
+- `ALLOWED_HOSTS` must contain the hostname the Ingress routes, or host-origin protection returns
+  `421` to every request;
+- `PUBLIC_BASE_URL` must be that same public origin, or the download links point elsewhere;
+- `TRUSTED_PROXY_HOSTS` must include the Ingress controller (the manifest uses `["*"]`, safe only
+  because the pod is reachable exclusively through the Ingress). Without it, uvicorn sees every
+  request as coming from the Ingress and rate-limits all your users as one caller.
 
-The Deployment runs the container with `readOnlyRootFilesystem: true` — the
-application writes nothing outside `/data` — which is why `/data` is an
-`emptyDir` (256 Mi, pod-level `fsGroup: 1000` so uid 1000 can write). Treat it as
-scratch, not storage: it survives a container restart inside the pod and is lost
-when the pod is rescheduled, nothing serves the directory over HTTP (an MCP App
-client receives the SVG inline in `structuredContent`), and there is no cleanup
-policy, hence the size limit. Swap it for a PersistentVolumeClaim if you want the
-files kept — and keep `fsGroup: 1000`, or the first render fails with
-`[INTERNAL_ERROR] … not writable`.
+`/data` is a ReadWriteOnce PVC: the figures are content-addressed, so a permalink survives a restart,
+and `FIGURE_TTL_HOURS` sweeps what nobody asked for. Scaling out means moving that volume to shared
+storage first — the URLs would not change.
 
 ## How it works
 
@@ -383,20 +439,24 @@ uv run ruff check . && uv run ruff format --check .
   path, every département is drawn, legend ranges are human-readable, thresholds
   must match the class count;
 - the MCP surface through a real client (`fastmcp.Client`, not a direct call):
-  the four tools are registered and annotated read-only, no `Depends` parameter
+  the seven tools are registered and annotated read-only, no `Depends` parameter
   leaks into an input schema, the viewer and the doctrine are readable, the
   prompt is listed, the SVG is withheld from a client without the extension,
   missing metadata is reported as warnings, >14 categories answers
   `[INVALID_QUERY]` with the aggregation advice, and an empty `rows` answers
   `[INVALID_INPUT]` naming the field;
-- the publisher: `tmp_path` output, the slug, a failing rasteriser that keeps the
-  SVG instead of losing the figure, and an unwritable output directory reported as
-  `[INTERNAL_ERROR]` with the setting to change;
+- the publisher: content-addressed directories, the same SVG landing on the same id, CSV and
+  JSON twins, the public URLs, the TTL sweep, a failing rasteriser that keeps the SVG instead of
+  losing the figure, and an unwritable output directory reported as `[INTERNAL_ERROR]`;
+- the HTTP surface: each export with its media type, immutable caching, the permalink's Open Graph
+  tags, 404s for an unknown id or extension, `/healthz` and `/metrics`;
+- the deployment guards: a saturated render budget answering a retryable error, the bearer gate
+  accepting exactly one token, and the Prometheus text;
 - both transports: `http` is the default and answers an `initialize` through the
   ASGI app, `MCP_TRANSPORT=stdio` answers the same handshake on a subprocess's
   pipes;
-- routing: geography → map, date → line, category → bars, one row → no figure,
-  two numerics → out of scope.
+- routing: geography → map, date → line, category → bars, parts of a whole → stacked,
+  contributions → combo, two numerics → scatter, one row → no figure.
 
 CI runs the same gates on Python 3.12 and 3.13, then builds the image, waits for
 its healthcheck and draws a figure inside the container.
@@ -411,7 +471,7 @@ SECURITY.md                   # what this server does and does not protect
 .github/workflows/ci.yml      # ruff + pytest on 3.12/3.13, then the image healthcheck
 .pre-commit-config.yaml       # ruff on every commit
 Dockerfile                    # multi-stage, non-root, /data volume, healthcheck
-k8s/manifest.yaml             # Service + Deployment + Ingress
+k8s/manifest.yaml             # ConfigMap + PVC + Deployment + Service + Ingress
 pyproject.toml                # deps, console script, ruff + pytest config
 deploy/systemd/               # user unit for a long-running HTTP server on Linux
 src/insee_viz_mcp/
@@ -424,19 +484,23 @@ src/insee_viz_mcp/
   tools/
     __init__.py               # the single registration point
     guidance/tools.py         # recommend_chart
-    figures/{map,bars,line}.py  # the three render tools, one form per module
+    figures/{map,symbol_map,bars,line,scatter,combo}.py  # one form per module
     figures/common.py         # warnings, refusals, the ToolResult shape
   resources/                  # doctrine + app viewer + their URIs
   prompts/figure.py           # the prepared workflow
   utils/                      # publish.py (files + rasteriser), apps.py, client_host.py
-  charts/{bars,line,choropleth}.py   # the renderers
+  routes.py                   # /f/<id>, /healthz, /metrics
+  middleware.py               # render budget, optional bearer gate
+  metrics.py                  # Prometheus counters
+  charts/{bars,line,choropleth,scatter,combo,symbol_map}.py   # the renderers
   style.py                    # palette, typography, French number formatting
   svgkit.py                   # SVG primitives, header, notes block
   geo.py                      # Lambert-93 projection, bundled contours
   data/{guide.md,view.html,*.geojson}
-examples/make_demo.py         # the three figures above
+examples/make_demo.py         # the demo figures
+ROADMAP.md                    # what is done, what is next, and the estimates
 tests/                        # speak the real protocol; conftest points the output at tmp_path
-docs/                         # screenshots used by this README
+docs/                         # screenshots, deploy.md
 ```
 
 Adding a tool follows the skeleton's rule: models in `models/`, the function in
@@ -460,7 +524,22 @@ Every rendered figure carries its `Source :` line by design, which is what the I
 a reuse. No Insee or IGN logo is bundled, and nothing here implies endorsement: see the disclaimer at
 the top.
 
-## Limits (deliberate, prototype scope)
+## Limits (still deliberate)
+
+- **Metropolitan France only** for maps: no overseas inset, no commune or EPCI geometry. A zoom on a
+  region needs a département→region lookup that is not bundled, so it is not offered rather than
+  approximated.
+- **Nine series is a ceiling**, not a rule. Past that the legend wraps into the plot area.
+- **No pie, no radar, no 3D.** Zero pies and two radars in 232 published figures; the doctrine
+  refuses them by name.
+- **The viewer loads the MCP Apps SDK from unpkg** (declared in the resource CSP). Vendoring it is a
+  supply-chain decision with its own update path. A host without the extension gets the inlined PNG,
+  the permalink and a text summary.
+- **One replica.** The figure volume is ReadWriteOnce; scale-out needs an object store or an RWX
+  volume first (`docs/deploy.md`).
+- **No authentication by default.** The server is read-only and meant to be public; set `AUTH_TOKEN`
+  for a bearer gate, or terminate OAuth 2.1 in front. The host check, the rate limiter and the render
+  budget are the only other guards.
 
 - Metropolitan France only for maps: no overseas insets, no commune-level
   geometry.

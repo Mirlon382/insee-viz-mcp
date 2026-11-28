@@ -79,7 +79,7 @@ def _line_advice(header: str, date: ColumnProfile, numeric: ColumnProfile) -> st
         f"{header}\n\n**Figure : courbe** → `render_line`\n\n"
         f"Pourquoi : la colonne `{date.name}` est temporelle et `{numeric.name}` est l'indicateur. "
         "Une série temporelle se lit en courbe ; l'ordre chronologique est la structure, pas le classement.\n\n"
-        "Contrat : `series=[{label, points=[{x: '2023-01'|'2023'|'2023-T1', y}]}]` (1 à 4 séries), `y_zero=true` si l'unité est un niveau "
+        "Contrat : `series=[{label, points=[{x: '2023-01'|'2023'|'2023-T1', y}]}]` (1 à 9 séries, `axis='right'` pour une seconde unité), `y_zero=true` si l'unité est un niveau "
         "(effectif, euros) et non un indice.\n"
         "Contrôles : périodes ISO, pas de trous silencieux (laisser le point absent plutôt qu'inventer), unité unique."
         + EDITORIAL_CONTRACT
@@ -112,7 +112,7 @@ def _bars_advice(header: str, category: ColumnProfile, numeric: ColumnProfile, g
         "Contrat : `rows=[{label, value}]`, `sort='desc'`, `highlight` éventuel pour la catégorie à commenter, "
         "`value_suffix` ('%', 'euros') si l'unité tient au bout de la barre. "
         "`orientation='vertical'` seulement pour des libellés courts et ordonnés (tranches d'âge, mois).\n"
-        "Contrôles : une seule série (au-delà, `series` sur les lignes pour 2-3 séries groupées), barres partant de zéro."
+        "Contrôles : une seule série, ou `series` sur les lignes pour 2 à 8 séries groupées ; `stacking='normal'` quand les séries sont les parties d'un tout. Barres partant de zéro."
         + extra
         + EDITORIAL_CONTRACT
     )

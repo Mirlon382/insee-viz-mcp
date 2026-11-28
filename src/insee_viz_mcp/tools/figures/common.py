@@ -1,4 +1,4 @@
-"""Plumbing shared by the three render tools.
+"""Plumbing shared by the render tools.
 
 A render tool has four jobs: validate the contract, draw, publish, answer. Only the drawing differs
 between them, so everything else lives here -- one warning list, one refusal wording, one payload
