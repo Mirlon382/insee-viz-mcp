@@ -71,7 +71,7 @@ calendar time waiting for review. Range rather than point estimate.
 | 1 | Style core + web palette | `feat/style-core` | `style.py`/`svgkit.py` rebuilt around the measured grammar: web palette, 4 sequential ramps, wrapped top-centre legend, axis titles at axis ends, zero-line, annotation with leader, `<desc>`, `theme` switch | golden SVGs for the 3 existing forms; palette asserted in tests; no visual regression on the 3 demo figures | 1 h 15 | 1 h 20 | **done** (#10) |
 | 2 | Series capacity | `feat/series-capacity` | line 4 → 9 series, bars 3 → 8, 9-colour ramp + neutral, legend wrapping, collision-free end labels, negative values, per-series `axis: left\|right`, optional log axis | a 6-line figure and a 6-series grouped bar figure render legibly; legend never overflows the canvas | 2 h | 1 h 55 | **done** |
 | 3 | Stacked & 100 % stacked | `feat/stacked` | `stacking: none\|normal\|percent` on bars/columns, segment labels when the segment fits, totals, negative-segment handling, routing rule "stacked only for parts of a whole" | 19 %-of-corpus case reproduced; 100 % stack sums to 100 within rounding | 1 h 30 | 1 h 05 | **done** |
-| 4 | Scatter | `render_scatter` | two numerics → nuage, point size/opacity, optional fit line, outlier labels, `recommend_chart` stops refusing it | routing test: two numeric columns → scatter, not "hors périmètre" | 1 h | | todo |
+| 4 | Scatter | `render_scatter` | two numerics → nuage, point size/opacity, optional fit line, outlier labels, `recommend_chart` stops refusing it | routing test: two numeric columns → scatter, not "hors périmètre" | 1 h | 1 h 00 | **done** |
 | 5 | Combo + area | `feat/combo-area` | columns + line on a secondary axis (Insee's contributions figure), columns + scatter overlay, area and stacked area | the 18-figure combo form reproduced from its own XML parameters; both axes titled and scaled independently | 2 h | | todo |
 | 6 | Download & permalink | `feat/downloads` | content-addressed output `<id>.{svg,png,pdf,csv}`, `GET /f/<id>.<ext>` + HTML permalink with Open Graph tags, viewer buttons, `ImageContent` PNG for text-only clients, `PUBLIC_BASE_URL`, TTL + GC | a client with no MCP Apps support still receives a visible image and a working link; `curl /f/<id>.png` returns 200 after a pod restart | 2 h 30 | | todo |
 | 7 | Maps, second pass | `feat/maps-2` | proportional-symbol map, four sequential ramps, explicit thresholds, Insee class wording, region zoom, overseas inset, `©IGN-Insee` credit, 4–6 classes | a 5-class red-ramp map and a symbol map match the harvested parameters; no-data grey and legend labels asserted | 2 h 30 | | todo |
@@ -115,6 +115,8 @@ calendar time waiting for review. Range rather than point estimate.
 
 - **2026-11-28** — v1 created after the census and the three decisions (k8s hosting, web
   palette, issue-then-PR order). No items started.
+- **2026-11-28 (e)** — item 4 merged: `render_scatter` + router change; two label-collision bugs found
+  on the render (label/label, then label/dot) and fixed before the PR. On estimate.
 - **2026-11-28 (d)** — item 3 merged: `stacking: none|normal|percent` on both orientations, negative
   segments on the far side of zero, inside labels only where the segment fits, routing hint for
   « part de / structure / composition ». Under estimate.

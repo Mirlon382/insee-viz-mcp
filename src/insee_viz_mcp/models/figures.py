@@ -214,3 +214,39 @@ class MapSpec(BaseModel):
     )
     decimals: int = Field(0, ge=0, le=2)
     value_suffix: str | None = Field(None, description="Short suffix for the legend, e.g. '%' or ' hab./km²'.")
+
+
+class ScatterRow(BaseModel):
+    """One observation: two numerics, optionally named and grouped."""
+
+    x: float = Field(..., description="Numeric position on the horizontal axis.")
+    y: float = Field(..., description="Numeric position on the vertical axis.")
+    label: str | None = Field(None, description="Point name, printed beside the dot when there is room.")
+    group: str | None = Field(None, description="Optional group; each group gets its own colour and legend entry.")
+
+
+class ScatterSpec(BaseModel):
+    rows: list[ScatterRow] = Field(..., min_length=2, max_length=500)
+    meta: FigureMeta
+    x_title: str | None = Field(
+        None, description="Unit printed at the right end of the horizontal axis, e.g. '(en %)'."
+    )
+    y_title: str | None = Field(None, description="Unit printed at the top of the vertical axis.")
+    x_min: float | None = None
+    x_max: float | None = None
+    y_min: float | None = None
+    y_max: float | None = None
+    x_zero: bool = Field(default=False, description="Force the horizontal axis to start at zero.")
+    y_zero: bool = Field(default=False, description="Force the vertical axis to start at zero.")
+    decimals_x: int = Field(0, ge=0, le=3)
+    decimals_y: int = Field(1, ge=0, le=3)
+    fit: bool = Field(
+        default=False,
+        description="Draw a least-squares line. Only when a correlation is the point of the figure -- Insee rarely fits.",
+    )
+    fit_label: str | None = Field(
+        None, description="Label printed at the end of the fit line, e.g. 'Droite de régression'."
+    )
+    show_labels: bool = Field(
+        default=True, description="Print the name of each labelled point, when it does not collide."
+    )

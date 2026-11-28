@@ -43,10 +43,7 @@ def recommend_chart(columns: list[ColumnProfile], row_count: int, goal: str | No
     if cat_cols and num_cols:
         return _bars_advice(header, cat_cols[0], num_cols[0], goal)
     if len(num_cols) >= 2:
-        return (
-            f"{header}\n\n**Hors périmètre.** Deux variables numériques appellent un nuage de points, que ce prototype ne produit pas. "
-            "Renvoyer un tableau trié, ou demander une agrégation (moyenne par catégorie) pour passer en barres."
-        )
+        return _scatter_advice(header, num_cols[0], num_cols[1], goal)
     return (
         f"{header}\n\n**Aucune figure adaptée.** Les colonnes décrivent du texte ou des catégories sans mesure numérique. "
         "Compter les occurrences pour obtenir un indicateur, puis rappeler `recommend_chart` (barres)."
@@ -116,6 +113,19 @@ def _bars_advice(header: str, category: ColumnProfile, numeric: ColumnProfile, g
         "Contrôles : une seule série (au-delà, `series` sur les lignes pour 2-3 séries groupées), barres partant de zéro."
         + extra
         + EDITORIAL_CONTRACT
+    )
+
+
+def _scatter_advice(header: str, x: ColumnProfile, y: ColumnProfile, goal: str | None) -> str:
+    return (
+        f"{header}\n\n**Figure : nuage de points** → `render_scatter`\n\n"
+        f"Pourquoi : `{x.name}` et `{y.name}` sont deux variables numériques. Insee montre ce cas par un nuage, "
+        "qui répond à « les fortes valeurs de l'une vont-elles avec les fortes valeurs de l'autre ? » — "
+        "une question qu'un tableau trié ne montre pas.\n\n"
+        "Contrat : `rows=[{x, y, label?, group?}]`, `x_title` / `y_title` pour les unités. "
+        "`fit=true` seulement si la corrélation est le propos.\n"
+        "Contrôles : même unité et même millésime pour tous les points, pas de doublon agrégé silencieusement. "
+        "En dessous d'une dizaine de points, un tableau dit davantage." + EDITORIAL_CONTRACT
     )
 
 
