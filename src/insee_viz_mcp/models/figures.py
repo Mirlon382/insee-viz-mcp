@@ -163,8 +163,12 @@ class LineSpec(BaseModel):
         default=True,
         description="Label each line at its right end instead of a legend box (up to four series).",
     )
-    y_title: str | None = Field(None, description="Unit printed at the top of the left axis, e.g. 'indice base 100 en 2019'.")
-    y2_title: str | None = Field(None, description="Unit printed at the top of the right axis, e.g. 'contributions en points'.")
+    y_title: str | None = Field(
+        None, description="Unit printed at the top of the left axis, e.g. 'indice base 100 en 2019'."
+    )
+    y2_title: str | None = Field(
+        None, description="Unit printed at the top of the right axis, e.g. 'contributions en points'."
+    )
     y2_min: float | None = Field(None, description="Imposed lower bound for the right axis.")
     y2_max: float | None = Field(None, description="Imposed upper bound for the right axis.")
     y2_decimals: int | None = Field(None, ge=0, le=3, description="Decimals of the right axis; defaults to `decimals`.")

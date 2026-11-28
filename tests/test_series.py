@@ -89,11 +89,7 @@ def test_log_axis_refuses_non_positive_values():
 
 
 def test_eight_grouped_bars_keep_a_readable_legend():
-    rows = [
-        BarRow(label=f"Catégorie {c}", value=c + s, series=f"Série {s}")
-        for c in range(3)
-        for s in range(8)
-    ]
+    rows = [BarRow(label=f"Catégorie {c}", value=c + s, series=f"Série {s}") for c in range(3) for s in range(8)]
     spec = BarSpec(rows=rows, meta=META, sort="none", decimals=0)
     svg = render_bars(spec)
     assert svg.count("<g><rect") == 24
