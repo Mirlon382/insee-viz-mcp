@@ -3,6 +3,29 @@
 What this guide assumes: one replica, an nginx Ingress, an HTTPS hostname, and a
 ReadWriteOnce volume for the rendered figures. `k8s/manifest.yaml` holds all of it.
 
+## 0. Publish the image first
+
+CI builds the image on every push but never pushes it, so the tag in the manifest does not exist
+until a release ran:
+
+```bash
+git tag v0.3.0 && git push origin v0.3.0     # needs DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secrets
+```
+
+Without the secrets, push it by hand:
+
+```bash
+docker buildx build --platform linux/amd64 \
+  -t mirlon382/insee-viz-mcp:0.3.0 -t mirlon382/insee-viz-mcp:latest --push .
+```
+
+Check before applying — a manifest that names a missing tag fails as `ImagePullBackOff`, which looks
+like a cluster problem and is not:
+
+```bash
+docker manifest inspect mirlon382/insee-viz-mcp:0.3.0 >/dev/null && echo tag ok
+```
+
 ## 1. Before you apply
 
 Three values must agree, and a mismatch is not obvious from the error:
