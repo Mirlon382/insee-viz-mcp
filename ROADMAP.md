@@ -111,10 +111,28 @@ calendar time waiting for review. Range rather than point estimate.
 | ChatGPT custom connectors are gated to Business/Enterprise/Edu on web | document it; keep ImageContent fallback so ordinary clients still see figures |
 | Golden-SVG tests are brittle | assert structure and invariants (counts, bounds, labels), not byte equality, except for one canonical figure per form |
 
-## 7. Change log
+## 7. Open actions (not code)
+
+These need a credential, a cluster or a decision, so they are recorded here rather than silently
+missing:
+
+1. **Publish the 0.3.0 image.** Docker Hub has `latest` and `0.2.0`; the manifest names `0.3.0`.
+   Push the tag `v0.3.0` (the `Release` workflow builds and pushes on tag) or build and push by hand.
+   See `docs/deploy.md` §0.
+2. **Apply `k8s/manifest.yaml`** with your hostname in three places, and create the TLS secret.
+3. **Vendor the MCP Apps SDK** instead of loading it from unpkg (supply chain, item 8 deferral).
+4. **Region zoom and the overseas inset** for maps (item 7 deferral): needs a département→region
+   lookup and DOM contours.
+5. **Wire `svgkit.annotation()`** to a tool parameter — the primitive exists, `hc_annotation` is the
+   last editorial element of the Insee grammar not exposed.
+
+## 8. Change log
 
 - **2026-11-28** — v1 created after the census and the three decisions (k8s hosting, web
   palette, issue-then-PR order). No items started.
+- **2026-11-28 (k)** — wrap-up PR: tag-triggered `Release` workflow (image publish was the dangling
+  step behind the 0.3.0 manifest reference), SECURITY.md refreshed for the served files, `/metrics`
+  and the optional token, deploy guide gained a §0 on publishing the image. Open actions recorded.
 - **2026-11-28 (j)** — item 9 merged: doctrine rewritten for seven forms with the census as its
   argument, `recommend_chart` text updated, README rebuilt around the census, `docs/conformity.md`
   audit (reference figure + copied parameters + gaps per form), demo gallery regenerated.
