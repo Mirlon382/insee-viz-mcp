@@ -171,3 +171,20 @@ async def test_recommend_chart_routes_each_shape(server):
 
     two_numeric = await ask([{"name": "a", "kind": "numeric"}, {"name": "b", "kind": "numeric"}])
     assert "nuage de points" in two_numeric.content[0].text
+
+
+async def test_the_doctrine_names_every_form(server):
+    """The routing table is the model's map: a tool missing from it is a tool it will not call."""
+    from insee_viz_mcp.resources import figure_doctrine
+
+    doctrine = figure_doctrine()
+    for tool in (
+        "render_map",
+        "render_symbol_map",
+        "render_bars",
+        "render_line",
+        "render_scatter",
+        "render_combo",
+    ):
+        assert tool in doctrine, f"{tool} is registered but absent from the doctrine"
+    assert "camembert" in doctrine.lower()

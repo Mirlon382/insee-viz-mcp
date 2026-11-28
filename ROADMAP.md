@@ -76,7 +76,7 @@ calendar time waiting for review. Range rather than point estimate.
 | 6 | Download & permalink | `feat/downloads` | content-addressed output `<id>.{svg,png,pdf,csv}`, `GET /f/<id>.<ext>` + HTML permalink with Open Graph tags, viewer buttons, `ImageContent` PNG for text-only clients, `PUBLIC_BASE_URL`, TTL + GC | a client with no MCP Apps support still receives a visible image and a working link; `curl /f/<id>.png` returns 200 after a pod restart | 2 h 30 | 2 h 35 | **done** |
 | 7 | Maps, second pass | `feat/maps-2` | proportional-symbol map, four sequential ramps, explicit thresholds, Insee class wording, region zoom, overseas inset, `©IGN-Insee` credit, 4–6 classes | a 5-class red-ramp map and a symbol map match the harvested parameters; no-data grey and legend labels asserted | 2 h 30 | 2 h 10 | **done** (zoom + overseas inset deferred) |
 | 8 | Public hosting hardening | `feat/k8s-hardening` | Ingress hostname, `ALLOWED_HOSTS`/`TRUSTED_PROXY_HOSTS`/`PUBLIC_BASE_URL`, RWO PVC for `/data`, single-replica deployment with a render semaphore, quotas and 429, `/healthz`, metrics, bearer/OAuth for non-anonymous use, self-hosted ext-apps SDK in the viewer | manifests apply on the cluster; `/f/<id>` survives a pod restart; a load test at the rate limit answers 429 with `Retry-After` | 1 h 15 | 1 h 30 | **done** (ext-apps SDK still from unpkg) |
-| 9 | Doctrine, docs, audit | `docs/doctrine-v2` | routing table rewritten for 7 forms, refusals with the census behind them, README with the table above and a regenerated gallery, SECURITY + deployment guide, final conformity audit of every rendered form against its XML reference | every form has a reference XML and a golden SVG; README screenshots regenerated from the final code | 1 h 30 | | todo |
+| 9 | Doctrine, docs, audit | `docs/doctrine-v2` | routing table rewritten for 7 forms, refusals with the census behind them, README with the table above and a regenerated gallery, SECURITY + deployment guide, final conformity audit of every rendered form against its XML reference | every form has a reference XML and a golden SVG; README screenshots regenerated from the final code | 1 h 30 | 1 h 10 | **done** |
 
 **Total: ≈ 15 h 30 of working time** (range 12 h 30 – 19 h 30), delivered as nine PRs.
 
@@ -115,6 +115,10 @@ calendar time waiting for review. Range rather than point estimate.
 
 - **2026-11-28** — v1 created after the census and the three decisions (k8s hosting, web
   palette, issue-then-PR order). No items started.
+- **2026-11-28 (j)** — item 9 merged: doctrine rewritten for seven forms with the census as its
+  argument, `recommend_chart` text updated, README rebuilt around the census, `docs/conformity.md`
+  audit (reference figure + copied parameters + gaps per form), demo gallery regenerated.
+  **All nine items closed.** Total 14 h 55 against a 15 h 30 estimate.
 - **2026-11-28 (i)** — item 8 merged: ConfigMap/PVC/Deployment(Recreate)/Service/Ingress, `/healthz`
   probes, `/metrics`, a render budget and an optional bearer gate, docs/deploy.md, version 0.3.0.
   The ext-apps SDK is still loaded from unpkg: vendoring it is a supply-chain decision for later.
