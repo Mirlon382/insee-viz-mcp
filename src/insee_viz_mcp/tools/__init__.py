@@ -3,11 +3,11 @@
 The only place that knows about the MCP server. Every tool is a plain function in its own package,
 so a tool becomes visible -- and stays invisible -- in exactly one list.
 
-Annotations travel with the registration, not the function. All six tools are `READ_ONLY`: they
+Annotations travel with the registration, not the function. All seven tools are `READ_ONLY`: they
 answer from the arguments, change nothing the caller owns, and the same call always yields the same
 figure. Writing the SVG to the output directory is a cache, not state a client has to reason about.
 
-The five render tools also carry `app=`, which is what makes the MCP App viewer eligible to render
+The six render tools also carry `app=`, which is what makes the MCP App viewer eligible to render
 their `structuredContent`. Registration is where that pairing belongs: the function returns a
 payload, the server decides which client sees it.
 """
@@ -18,7 +18,14 @@ from mcp.types import ToolAnnotations
 
 from ..resources.uris import VIEW_URI
 from ..settings import Settings
-from .figures import render_bars, render_combo, render_line, render_map, render_scatter
+from .figures import (
+    render_bars,
+    render_combo,
+    render_line,
+    render_map,
+    render_scatter,
+    render_symbol_map,
+)
 from .guidance.tools import recommend_chart
 
 # Read-only: the tool answers a question and changes nothing, so a client may call it freely.
@@ -44,3 +51,4 @@ def register_tools(mcp: FastMCP, settings: Settings) -> None:
     mcp.tool(render_line, annotations=READ_ONLY, app=AppConfig(resource_uri=VIEW_URI))
     mcp.tool(render_scatter, annotations=READ_ONLY, app=AppConfig(resource_uri=VIEW_URI))
     mcp.tool(render_combo, annotations=READ_ONLY, app=AppConfig(resource_uri=VIEW_URI))
+    mcp.tool(render_symbol_map, annotations=READ_ONLY, app=AppConfig(resource_uri=VIEW_URI))

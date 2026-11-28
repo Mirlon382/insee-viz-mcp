@@ -214,6 +214,14 @@ class MapSpec(BaseModel):
     )
     decimals: int = Field(0, ge=0, le=2)
     value_suffix: str | None = Field(None, description="Short suffix for the legend, e.g. '%' or ' hab./km²'.")
+    ramp: Literal["blue", "red", "green", "ochre"] = Field(
+        "blue",
+        description="Sequential ramp. Insee runs four hues; the one it picks follows the publication, so keep the article's.",
+    )
+    credit: str | None = Field(
+        None,
+        description="Credit line under the legend, e.g. '©IGN-Insee 2026'. Defaults to '©IGN-Insee' when the source names Insee.",
+    )
 
 
 class ScatterRow(BaseModel):
@@ -311,4 +319,22 @@ class ComboSpec(BaseModel):
             raise ValueError("a right axis needs at least one series on the left axis")
         if self.stacking != "none" and not any(s.mark in {"column", "area"} for s in self.series):
             raise ValueError("stacking needs at least one column or area series to stack")
+        return self
+
+
+class SymbolSpec(BaseModel):
+    """A proportional-symbol map: one bubble per territory, its area proportional to the value."""
+
+    rows: list[MapRow] = Field(..., min_length=1, max_length=120)
+    meta: FigureMeta
+    level: Literal["departement", "region"] = Field("departement", description="Geographic level of the codes.")
+    hue: Literal["blue", "red", "green", "ochre"] = Field("blue", description="Colour of the bubbles.")
+    decimals: int = Field(0, ge=0, le=2)
+    value_suffix: str | None = Field(None, description="Suffix in the tooltip and the size legend, e.g. ' emplois'.")
+    credit: str | None = Field(None, description="Credit line under the legend, e.g. '©IGN-Insee 2026'.")
+
+    @model_validator(mode="after")
+    def _has_values(self) -> SymbolSpec:
+        if all(row.value is None for row in self.rows):
+            raise ValueError("a symbol map needs at least one numeric value: every row is null")
         return self
