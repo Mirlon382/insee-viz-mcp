@@ -1,0 +1,121 @@
+# Roadmap — from three prototype forms to Insee's real figure grammar
+
+Living document. It is amended at the end of every pull request: the status column,
+the estimate/actual column, and the change log at the bottom. If this file and the
+code disagree, this file is stale and gets fixed in the same PR.
+
+Owner: `mirlon-agent` · Target: `0.3.0` → `1.0.0` · Started 2026-11-28.
+
+## 1. Why — the measurement the plan rests on
+
+Every figure on insee.fr is a Highcharts spec served as XML at
+`https://www.insee.fr/fr/graphique/xml/<article>/figure<N>`. Harvested **232 figures from
+116 publications** (sitemap-derived, IDs sorted descending = current practice); every
+figure below is a counted figure, not an impression. Raw harvest in
+`/workspace/research` on the build box; the aggregate is reproducible with the snippet in
+`insee-visual-standards` → `references/insee-chart-grammar.md`.
+
+| Form | Figures | Share |
+|---|---|---|
+| Courbe (line) | 53 | 23 % |
+| Barres horizontales (14 empilées) | 48 | 21 % |
+| Colonnes verticales (12 empilées) | 41 | 18 % |
+| Carte choroplèthe | 40 | 17 % |
+| Combo colonnes + courbe, double axe | 18 | 8 % |
+| Carte en symboles proportionnels | 9 | 4 % |
+| Combo colonnes + nuage | 9 | 4 % |
+| Nuage de points | 7 | 3 % |
+| Aires empilées | 3 | 1 % |
+| Barres + nuage | 2 | 1 % |
+| Radar / polaire | 2 | 1 % |
+
+Series per figure: 4 → 43, 5 → 38, 6 → 10, 7 → 12, 8–9 → 6. **109 of 232 (47 %) carry four
+series or more; 66 (28 %) five or more.** Stacked figures: 43 (19 %). Pie charts: **0**.
+
+Consequences, and the whole reason for this roadmap:
+
+- the `max_length` of 4 series (line) and 3 series (bar) in `models/figures.py` is a
+  prototype artefact that fails the first real request;
+- stacking is absent, not mis-parameterised — 19 % of Insee output is stacked;
+- scatter is refused by `recommend_chart` while Insee publishes it in 7 % of figures and as
+  an overlay in 5 % more;
+- maps are one hue and one level, while Insee runs four sequential ramps, symbol maps,
+  region zooms and an overseas inset;
+- a figure cannot be downloaded by the client that asked for it, which a public
+  ChatGPT-facing server must fix.
+
+## 2. Decisions taken (do not reopen without a reason)
+
+1. **Hosting**: Kubernetes, behind an Ingress, on a public HTTPS hostname. **One replica for
+   now** (decided 2026-11-28): `/data` can be an RWO PVC, so no object store and no shared
+   filesystem is required. Files stay content-addressed anyway, because a restart, a pod
+   reschedule or a scale-out must not break a link already pasted in a chat. GC stays
+   mandatory — a single volume with no sweeper fills up.
+2. **Palette**: switch to Insee's *web* palette — `#174695`, `#FB5A5A`, `#268DFF`, `#BF8101`,
+   `#949494`, `#26A44B`. The print ramp (`#194E9B`, `#57A9FC`) survives only as a `theme`
+   option, not as the default.
+3. **Process**: one GitHub issue per item below, one PR per issue, merged in the numbered
+   order. No PR touches a later item's scope.
+4. **Imitation, not endorsement**: no Insee logo, `meta.brand` stays opt-in, maps carry
+   `©IGN-Insee` only when the data is Insee's, and every figure keeps its `Source :` line.
+5. **No pie, no 3D, no radar.** Radar is 2 figures out of 232 and costs a whole polar
+   engine; it stays out until someone asks with a use case.
+
+## 3. Work items, in merge order
+
+Estimates are *agent working time* per item (implement + tests + CI green + PR body), not
+calendar time waiting for review. Range rather than point estimate.
+
+| # | Issue | Branch | Scope | Done when | Est. | Actual | Status |
+|---|---|---|---|---|---|---|---|
+| 1 | Style core + web palette | `feat/style-core` | `style.py`/`svgkit.py` rebuilt around the measured grammar: web palette, 4 sequential ramps, wrapped top-centre legend, axis titles at axis ends, zero-line, annotation with leader, `<desc>`, `theme` switch | golden SVGs for the 3 existing forms; palette asserted in tests; no visual regression on the 3 demo figures | 1 h 15 | | todo |
+| 2 | Series capacity | `feat/series-capacity` | line 4 → 9 series, bars 3 → 8, 9-colour ramp + neutral, legend wrapping, collision-free end labels, negative values, per-series `axis: left\|right`, optional log axis | a 6-line figure and a 6-series grouped bar figure render legibly; legend never overflows the canvas | 2 h | | todo |
+| 3 | Stacked & 100 % stacked | `feat/stacked` | `stacking: none\|normal\|percent` on bars/columns, segment labels when the segment fits, totals, negative-segment handling, routing rule "stacked only for parts of a whole" | 19 %-of-corpus case reproduced; 100 % stack sums to 100 within rounding | 1 h 30 | | todo |
+| 4 | Scatter | `render_scatter` | two numerics → nuage, point size/opacity, optional fit line, outlier labels, `recommend_chart` stops refusing it | routing test: two numeric columns → scatter, not "hors périmètre" | 1 h | | todo |
+| 5 | Combo + area | `feat/combo-area` | columns + line on a secondary axis (Insee's contributions figure), columns + scatter overlay, area and stacked area | the 18-figure combo form reproduced from its own XML parameters; both axes titled and scaled independently | 2 h | | todo |
+| 6 | Download & permalink | `feat/downloads` | content-addressed output `<id>.{svg,png,pdf,csv}`, `GET /f/<id>.<ext>` + HTML permalink with Open Graph tags, viewer buttons, `ImageContent` PNG for text-only clients, `PUBLIC_BASE_URL`, TTL + GC | a client with no MCP Apps support still receives a visible image and a working link; `curl /f/<id>.png` returns 200 after a pod restart | 2 h 30 | | todo |
+| 7 | Maps, second pass | `feat/maps-2` | proportional-symbol map, four sequential ramps, explicit thresholds, Insee class wording, region zoom, overseas inset, `©IGN-Insee` credit, 4–6 classes | a 5-class red-ramp map and a symbol map match the harvested parameters; no-data grey and legend labels asserted | 2 h 30 | | todo |
+| 8 | Public hosting hardening | `feat/k8s-hardening` | Ingress hostname, `ALLOWED_HOSTS`/`TRUSTED_PROXY_HOSTS`/`PUBLIC_BASE_URL`, RWO PVC for `/data`, single-replica deployment with a render semaphore, quotas and 429, `/healthz`, metrics, bearer/OAuth for non-anonymous use, self-hosted ext-apps SDK in the viewer | manifests apply on the cluster; `/f/<id>` survives a pod restart; a load test at the rate limit answers 429 with `Retry-After` | 1 h 15 | | todo |
+| 9 | Doctrine, docs, audit | `docs/doctrine-v2` | routing table rewritten for 7 forms, refusals with the census behind them, README with the table above and a regenerated gallery, SECURITY + deployment guide, final conformity audit of every rendered form against its XML reference | every form has a reference XML and a golden SVG; README screenshots regenerated from the final code | 1 h 30 | | todo |
+
+**Total: ≈ 15 h 30 of working time** (range 12 h 30 – 19 h 30), delivered as nine PRs.
+
+## 4. Check-in protocol
+
+- Each item ends with: PR opened, CI green, ROADMAP status flipped to `done` with the actual
+  time, and a one-paragraph note in the PR body saying which XML it was validated against.
+- Expected pace from a cold start: items 1–2 by ≈ 3 h 15, items 3–5 by ≈ 7 h 45, items 6–7 by
+  ≈ 12 h 45, items 8–9 by ≈ 15 h 30. If a message asks for status mid-flight, the answer is this
+  table plus whatever is uncommitted in the working tree.
+- An estimate that overruns by more than 50 % is not quietly absorbed: it is written into the
+  change log with the reason.
+
+## 5. Non-goals (for this cycle)
+
+- Commune-level geometry (ADMIN-EXPRESS at that level is ~50 MB; a separate decision).
+- Pie charts, 3D, radar, treemap, waterfall, boxplot (0 occurrences in the corpus except the
+  two polar figures).
+- Interactive client-side charting: the server keeps rendering deterministic SVG, the viewer
+  stays a viewer. Highcharts is not a dependency.
+- An account system. Public read-only renders stay anonymous behind quotas; anything
+  stateful gets a bearer token or OAuth 2.1 resource-server metadata.
+
+## 6. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Marianne (Insee's typeface) is not redistributable | keep the fallback stack; do not bundle the font; document it; test with DejaVu |
+| PNG/PDF rasterisation is CPU-bound and slow (~150 ms/figure) | semaphore + per-request budget; cache by content hash, never rasterise twice |
+| A pod restart or reschedule loses `/data`, breaking links already shared | RWO PVC + content-addressed names; a link outlives the pod (item 8) |
+| The viewer loads the MCP Apps SDK from unpkg (CSP) | vendor the SDK into the resource in item 8 |
+| ChatGPT custom connectors are gated to Business/Enterprise/Edu on web | document it; keep ImageContent fallback so ordinary clients still see figures |
+| Golden-SVG tests are brittle | assert structure and invariants (counts, bounds, labels), not byte equality, except for one canonical figure per form |
+
+## 7. Change log
+
+- **2026-11-28** — v1 created after the census and the three decisions (k8s hosting, web
+  palette, issue-then-PR order). No items started.
+- **2026-11-28 (b)** — single replica confirmed: item 8 down from 2 h to 1 h 15 (no RWX
+  volume, no object store, no cross-pod cache), total 16 h → 15 h 30. Merge policy recorded:
+  the `save-main` ruleset requires 0 approving reviews and blocks direct pushes, so PRs are
+  squash-merged by the agent once CI is green.
