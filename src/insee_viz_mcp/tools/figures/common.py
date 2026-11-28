@@ -5,13 +5,23 @@ between them, so everything else lives here -- one warning list, one refusal wor
 shape. The texts are the product: they are what the model reads before its next attempt.
 """
 
+import base64
+import logging
+import os
+from pathlib import Path
+
 from fastmcp.tools import ToolResult
-from mcp.types import TextContent
+from mcp.types import ImageContent, TextContent
 from pydantic import ValidationError
 
 from ...errors import AppToolError, ErrorCode
 from ...models.figures import FigureMeta
 from ...models.results import FigureView
+
+logger = logging.getLogger(__name__)
+
+# A PNG above this is not inlined: the URL still works, and a 2 MB block would evict the answer.
+MAX_INLINE_PNG = int(os.environ.get("INSEE_VIZ_MAX_INLINE_PNG", "600000"))
 
 ANSWER_HINT = (
     "Answer with the figure, its title/unit and the Lecture / Champ / Source block; "
@@ -74,11 +84,41 @@ def figure_result(view: FigureView, summary: str) -> ToolResult:
     reads. The text branch matters just as much: a client without the extension gets the summary,
     the file paths and the warnings, and the figure exists on disk either way.
     """
-    lines = [summary, "Files: " + " | ".join(f"{kind.upper()} {path}" for kind, path in view.files.items())]
+    lines = [summary]
+    if view.urls:
+        lines.append("Downloads: " + " | ".join(f"{kind.upper()} {url}" for kind, url in view.urls.items()))
+    if view.page_url:
+        lines.append(f"Page: {view.page_url}")
+    lines.append("Files: " + " | ".join(f"{kind.upper()} {path}" for kind, path in view.files.items()))
     if view.warnings:
         lines.append("Warnings: " + " ".join(view.warnings))
     lines.append(ANSWER_HINT)
+
+    content: list[TextContent | ImageContent] = [TextContent(type="text", text="\n".join(lines))]
+    image = _inline_png(view)
+    if image is not None:
+        content.append(image)
     return ToolResult(
-        content=[TextContent(type="text", text="\n".join(lines))],
+        content=content,
         structured_content=view.model_dump(mode="json"),
     )
+
+
+def _inline_png(view: FigureView) -> ImageContent | None:
+    """The figure as an image block, for a client that renders neither an app nor a file path.
+
+    ChatGPT and every text-first client show this; a client with the MCP Apps extension gets the SVG
+    through the viewer instead, so the block is additive rather than a second copy in most sessions.
+    """
+    path = view.files.get("png")
+    if not path:
+        return None
+    try:
+        data = Path(path).read_bytes()
+    except OSError as exc:
+        logger.debug("PNG not readable for inlining (%s): %s", path, exc)
+        return None
+    if len(data) > MAX_INLINE_PNG:
+        logger.info("PNG %s is %d bytes: serving the URL instead of inlining it", path, len(data))
+        return None
+    return ImageContent(type="image", data=base64.b64encode(data).decode("ascii"), mime_type="image/png")

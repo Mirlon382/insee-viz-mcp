@@ -42,6 +42,8 @@ def build_lifespan(settings: Settings, publisher: Publisher | None = None) -> Li
     async def _lifespan(_server: FastMCP) -> AsyncIterator[dict[str, object]]:
         resolved = publisher if publisher is not None else Publisher.from_settings(settings)
         resolved.prepare()
+        # A single volume with no sweeper fills up; the sweep also runs every N publishes.
+        await asyncio.to_thread(resolved.sweep)
         await asyncio.to_thread(_warm_geometry)
         yield {"publisher": resolved}
 

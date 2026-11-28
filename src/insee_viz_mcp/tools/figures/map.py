@@ -70,7 +70,14 @@ async def render_map(
 
     warnings = editorial_warnings(meta)
     warnings.extend(_unknown_codes(spec))
-    published = await publisher.publish(svg, meta)
+    table = DataTable(
+        columns=["Code", "Territoire", f"Valeur{f' ({meta.unit})' if meta.unit else ''}"],
+        rows=[
+            [row.code, row.name or "", "" if row.value is None else fr_num(row.value, spec.decimals)]
+            for row in spec.rows
+        ],
+    )
+    published = await publisher.publish(svg, meta, table=table)
 
     values = [row.value for row in spec.rows if row.value is not None]
     summary = (
@@ -86,14 +93,10 @@ async def render_map(
         subtitle=meta.unit,
         declaration=f"Figure {meta.number} – {meta.title}" if meta.number else meta.title,
         notes=EditorialNotes(lecture=meta.lecture, champ=meta.champ, source=meta.source, note=meta.note),
-        table=DataTable(
-            columns=["Code", "Territoire", f"Valeur{f' ({meta.unit})' if meta.unit else ''}"],
-            rows=[
-                [row.code, row.name or "", "" if row.value is None else fr_num(row.value, spec.decimals)]
-                for row in spec.rows
-            ],
-        ),
+        table=table,
         files=published.files,
+        urls=published.urls,
+        page_url=published.page_url,
         warnings=warnings,
     )
     return figure_result(view, summary)

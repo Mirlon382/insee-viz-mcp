@@ -21,6 +21,7 @@ from .logging import build_logging_config, configure_logging
 from .prompts import register_prompts
 from .resources import register_resources
 from .resources.uris import GUIDE_URI
+from .routes import register_routes
 from .settings import Settings, load_settings
 from .tools import register_tools
 from .utils.client_host import resolve_client_host
@@ -101,6 +102,10 @@ app = mcp.http_app(
     allowed_hosts=settings.allowed_hosts,
     allowed_origins=settings.allowed_origins,
 )
+
+# /f/<id>[.ext] and /healthz live beside the MCP endpoint: a rendered figure has to be reachable by
+# a client that cannot read this filesystem, and by the Kubernetes probes.
+register_routes(app, settings)
 
 
 def main() -> None:

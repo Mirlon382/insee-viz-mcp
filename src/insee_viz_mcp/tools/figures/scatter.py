@@ -82,7 +82,18 @@ async def render_scatter(
             f"{len(spec.rows)} observations: a nuage needs enough points for the relation to be read; "
             "below about ten, a table says more."
         )
-    published = await publisher.publish(svg, meta)
+    table = DataTable(
+        columns=[
+            "Observation",
+            f"x{f' ({x_title})' if x_title else ''}",
+            f"y{f' ({y_title})' if y_title else ''}",
+        ],
+        rows=[
+            [row.label or row.group or "", fr_num(row.x, spec.decimals_x), fr_num(row.y, spec.decimals_y)]
+            for row in spec.rows
+        ],
+    )
+    published = await publisher.publish(svg, meta, table=table)
 
     xs = [row.x for row in spec.rows]
     ys = [row.y for row in spec.rows]
@@ -100,22 +111,10 @@ async def render_scatter(
         subtitle=meta.unit,
         declaration=f"Figure {meta.number} – {meta.title}" if meta.number else meta.title,
         notes=EditorialNotes(lecture=meta.lecture, champ=meta.champ, source=meta.source, note=meta.note),
-        table=DataTable(
-            columns=[
-                "Observation",
-                f"x{f' ({x_title})' if x_title else ''}",
-                f"y{f' ({y_title})' if y_title else ''}",
-            ],
-            rows=[
-                [
-                    row.label or row.group or "",
-                    fr_num(row.x, spec.decimals_x),
-                    fr_num(row.y, spec.decimals_y),
-                ]
-                for row in spec.rows
-            ],
-        ),
+        table=table,
         files=published.files,
+        urls=published.urls,
+        page_url=published.page_url,
         warnings=warnings,
     )
     return figure_result(view, summary)
