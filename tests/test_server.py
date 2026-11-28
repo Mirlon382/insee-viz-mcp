@@ -30,6 +30,7 @@ async def test_the_four_tools_are_registered_with_their_schemas(server):
         "show_values",
         "decimals",
         "value_suffix",
+        "stacking",
     ]
     for tool in tools.values():
         assert tool.description  # the docstring is the description the model reads
