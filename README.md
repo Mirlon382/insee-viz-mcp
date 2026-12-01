@@ -186,7 +186,7 @@ All seven are registered `READ_ONLY` — they answer from their arguments, and t
 same call always yields the same figure. The six render tools also declare the
 MCP App resource, which is what lets a host render the viewer beside the answer.
 
-Two resources, and a skill:
+Two resources, and three skills:
 
 - `insee://doctrine/figures` — the full doctrine: routing table, bans, editorial
   block, typography.
@@ -199,6 +199,12 @@ Two resources, and a skill:
   every file against its SHA-256 manifest. `references/doctrine.md` holds the one
   copy of the guide; `insee://doctrine/figures` serves the same bytes, so a client
   without the extension loses nothing.
+- `skill://insee-cartes/SKILL.md` — choropleth or symbol map, class count,
+  discretisation, ramp, `null` as grey, and the maille the bundled geometry refuses.
+- `skill://insee-dossier/SKILL.md` — a coherent set of 2 to 6 figures for one text:
+  the plan before the first render, the reading order, numbering, and the units that
+  must not move between figures. The server keeps no state: the coherence is the
+  skill's job.
 
 And a prompt, `figure_insee(donnees, objectif?)`, that wraps the whole workflow
 for hosts that surface prompts.
@@ -505,7 +511,7 @@ src/insee_viz_mcp/
   svgkit.py                   # SVG primitives, header, notes block
   geo.py                      # Lambert-93 projection, bundled contours
   data/{view.html,*.geojson}
-  data/skills/insee-figure/{SKILL.md,references/doctrine.md}
+  data/skills/{insee-figure,insee-cartes,insee-dossier}/
 examples/make_demo.py         # the demo figures
 ROADMAP.md                    # what is done, what is next, and the estimates
 tests/                        # speak the real protocol; conftest points the output at tmp_path

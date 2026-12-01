@@ -128,6 +128,14 @@ missing:
 
 ## 8. Change log
 
+- **2026-12-01 (b)** — 0.4.0: two more skills, `skill://insee-cartes/SKILL.md` and
+  `skill://insee-dossier/SKILL.md`. The first splits the two map forms and fixes what makes a map
+  readable (classes 4–6, publication thresholds when they exist, one vintage, `null` as grey, ramp
+  kept across a set, metropolitan-only geometry). The second describes the only multi-figure
+  workflow the server cannot encode in a schema: plan before render, reading order, `meta.number`,
+  units and `champ` held constant — and states that the server keeps no state between calls, so
+  the coherence is the model's. The tests now loop over the three skills, so a fourth inherits
+  every invariant (manifest, digests, name/URI agreement, no dead reference, no unregistered tool).
 - **2026-12-01** — 0.3.1: the doctrine is also an Agent Skill, `skill://insee-figure/SKILL.md`
   (SEP-2640, `io.modelcontextprotocol/skills`). One copy on disk
   (`data/skills/insee-figure/references/doctrine.md`), two addresses — the skill file and

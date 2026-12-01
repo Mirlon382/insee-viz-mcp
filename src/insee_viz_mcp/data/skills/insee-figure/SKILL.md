@@ -47,3 +47,9 @@ sur la même figure, seuils de discrétisation d'une carte.
 Un message qui commence par un code entre crochets (`[INVALID_INPUT]`, `[INVALID_INPUT,
 retryable]`, `[NOT_FOUND]`). Le lire, corriger l'argument qu'il nomme, rappeler l'outil. Ne jamais
 contourner un refus en dessinant la figure à la main.
+
+## Skills voisins
+
+- Une colonne de codes département ou région → charger `insee-cartes` (choroplèthe ou symboles,
+  classes, rampes, valeurs manquantes).
+- Plusieurs figures pour un même texte → charger `insee-dossier` (plan, ordre, numérotation).
