@@ -128,6 +128,14 @@ missing:
 
 ## 8. Change log
 
+- **2026-12-01** — 0.3.1: the doctrine is also an Agent Skill, `skill://insee-figure/SKILL.md`
+  (SEP-2640, `io.modelcontextprotocol/skills`). One copy on disk
+  (`data/skills/insee-figure/references/doctrine.md`), two addresses — the skill file and
+  `insee://doctrine/figures` — asserted equal by a test. Eight tests in `tests/test_skills.py`
+  cover capability declaration, manifest digests and sizes, `skills/get` by URI with `-32602` on
+  an unknown one, and dead relative references. No dependency change: FastMCP 4.2.5 already ships
+  the extension. `INSTRUCTIONS` and the tool descriptions are untouched, so a client without the
+  extension sees exactly what it saw in 0.3.0.
 - **2026-11-28** — v1 created after the census and the three decisions (k8s hosting, web
   palette, issue-then-PR order). No items started.
 - **2026-11-28 (k)** — wrap-up PR: tag-triggered `Release` workflow (image publish was the dangling

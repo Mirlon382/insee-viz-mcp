@@ -24,6 +24,7 @@ from .resources import register_resources
 from .resources.uris import GUIDE_URI
 from .routes import register_routes
 from .settings import Settings, load_settings
+from .skills import register_skills
 from .tools import register_tools
 from .utils.client_host import resolve_client_host
 
@@ -64,6 +65,7 @@ def create_mcp(app_settings: Settings, lifespan: Lifespan | None = None) -> Fast
 
     register_tools(server, app_settings)
     register_resources(server)
+    register_skills(server)
     register_prompts(server)
 
     # Order matters: error handling first so it sees the whole chain, logging last so it records

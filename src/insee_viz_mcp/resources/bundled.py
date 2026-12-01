@@ -15,11 +15,15 @@ DATA_PACKAGE = "insee_viz_mcp.data"
 def read_text(name: str, *, fallback: str) -> str:
     """Read one bundled file, or answer `fallback` and log why it was missing.
 
+    `name` is a `/`-separated path below this package's `data/` directory, so a file that belongs
+    to a skill (`skills/insee-figure/references/doctrine.md`) is read the same way as the viewer.
+
     A missing guide or viewer must not take the server down: the tools still render figures, and
     the caller gets a body that says so instead of a protocol error.
     """
     try:
-        return resources.files(DATA_PACKAGE).joinpath(name).read_text(encoding="utf-8")
+        path = resources.files(DATA_PACKAGE).joinpath(*name.split("/"))
+        return path.read_text(encoding="utf-8")
     except (FileNotFoundError, ModuleNotFoundError) as exc:
         logger.error("Bundled file %s is missing from this installation: %s", name, exc)
         return fallback
