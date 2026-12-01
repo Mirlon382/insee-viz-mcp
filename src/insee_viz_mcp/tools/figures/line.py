@@ -117,7 +117,7 @@ async def render_line(
         page_url=published.page_url,
         warnings=warnings,
     )
-    return figure_result(view, summary)
+    return figure_result(view, summary, include_image=not inline_app)
 
 
 def _table_rows(spec: LineSpec) -> list[list[str]]:

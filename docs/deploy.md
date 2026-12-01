@@ -34,7 +34,7 @@ Three values must agree, and a mismatch is not obvious from the error:
 |---|---|
 | Ingress `spec.rules[].host` and `spec.tls[].hosts` | the public hostname |
 | ConfigMap `ALLOWED_HOSTS` | `["<that hostname>"]`, or host-origin protection answers 421 to everything |
-| ConfigMap `PUBLIC_BASE_URL` | `https://<that hostname>`, or the download links point at the wrong origin |
+| ConfigMap `PUBLIC_BASE_URL` | `https://<that hostname>`; leave it empty only when the proxy preserves scheme and host, since links otherwise fall back to the request origin |
 
 Then set `namespace:` on each object (it is commented in the file), and pin the image:
 
@@ -123,5 +123,5 @@ minute; the 2 CPU limit in the manifest leaves headroom for a burst without thro
 | Rate limiting hits everyone at once | `TRUSTED_PROXY_HOSTS` does not include the Ingress controller |
 | First render fails with EACCES | `fsGroup: 1000` missing on the pod security context |
 | `/f/<id>.png` is 404 but `.svg` works | no `rsvg-convert` in the image, or the rasteriser failed (the log names the file) |
-| Links open on the wrong host | `PUBLIC_BASE_URL` unset or wrong |
+| Links open on the wrong host | `PUBLIC_BASE_URL` set to the wrong origin, or the proxy does not forward the real scheme/host |
 | A permalink 404s after a restart | the PVC was replaced, or the TTL swept the figure |

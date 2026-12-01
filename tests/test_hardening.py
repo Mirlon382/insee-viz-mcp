@@ -55,16 +55,11 @@ async def test_the_budget_releases_its_slot_after_a_failure():
     assert await budget.on_call_tool(_ctx(), fine) == "ok"
 
 
-async def test_the_bearer_gate_accepts_the_configured_token_only():
+async def test_the_bearer_gate_matches_only_the_configured_token():
     gate = BearerGate("s3cret")
-
-    async def call(context):
-        return "ok"
-
-    assert await gate.on_request(_ctx(headers={"authorization": "Bearer s3cret"}), call) == "ok"
-    for bad in ({"authorization": "Bearer nope"}, {"authorization": ""}, {}):
-        with pytest.raises(AppToolError):
-            await gate.on_request(_ctx(headers=bad), call)
+    assert gate._matches("Bearer s3cret")
+    for bad in ("Bearer nope", "", "s3cret"):
+        assert not gate._matches(bad)
 
 
 def test_metrics_text_lists_each_counter():

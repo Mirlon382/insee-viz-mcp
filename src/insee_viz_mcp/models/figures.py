@@ -80,7 +80,7 @@ class FigureMeta(BaseModel):
 class BarRow(BaseModel):
     label: str = Field(..., description="Category label, as published (sentence case).")
     value: float = Field(..., description="Numeric value for the category.")
-    series: str | None = Field(None, description="Optional series name for grouped bars (max 3 series).")
+    series: str | None = Field(None, description="Optional series name for grouped bars (up to 8 series).")
 
 
 class Point(BaseModel):
@@ -205,7 +205,12 @@ class MapSpec(BaseModel):
     rows: list[MapRow] = Field(..., min_length=1, max_length=120)
     meta: FigureMeta
     level: Literal["departement", "region"] = Field("departement", description="Geographic level of the codes.")
-    classes: int = Field(5, ge=3, le=7, description="Number of colour classes (Insee uses 4 to 6).")
+    classes: int = Field(
+        5,
+        ge=4,
+        le=6,
+        description="Number of colour classes: Insee uses 4 to 6 (3 flattens, 7 reads as a continuous ramp).",
+    )
     method: Literal["quantile", "equal"] = Field(
         "quantile", description="Discretisation: quantiles (default) or equal intervals."
     )

@@ -33,6 +33,7 @@ from pathlib import Path
 
 from fastmcp.dependencies import CurrentContext
 from fastmcp.server.context import Context
+from fastmcp.server.dependencies import get_http_request
 
 from ..errors import AppToolError, ErrorCode
 from ..models.figures import FigureMeta
@@ -128,10 +129,17 @@ class Publisher:
 
     # -- publish -----------------------------------------------------------
     async def publish(self, svg: str, meta: FigureMeta, table: DataTable | None = None) -> Published:
-        """Write the figure off the event loop and answer with its paths and URLs."""
-        return await asyncio.to_thread(self._publish, svg, meta, table)
+        """Write the figure off the event loop and answer with its paths and URLs.
 
-    def _publish(self, svg: str, meta: FigureMeta, table: DataTable | None = None) -> Published:
+        The origin is resolved here, before the thread: `PUBLIC_BASE_URL` wins, otherwise the URL
+        this call arrived on is used. A relative `/f/<id>.svg` only means something to a client on
+        the same origin as the server -- which no remote MCP client is -- and stdio has no origin at
+        all, so in that case no URLs are claimed and the caller gets the files instead.
+        """
+        base = self.public_base_url.rstrip("/") or _request_base_url()
+        return await asyncio.to_thread(self._publish, svg, meta, table, base)
+
+    def _publish(self, svg: str, meta: FigureMeta, table: DataTable | None = None, base_url: str = "") -> Published:
         slug = slugify(meta.title, 70)
         figure_id = hashlib.sha1(svg.encode("utf-8")).hexdigest()[:12]
         directory = self.out_dir / figure_id
@@ -159,9 +167,9 @@ class Publisher:
             if produced is not None:
                 files[kind] = str(produced)
 
-        base = self.public_base_url.rstrip("/")
-        urls = {kind: f"{base}/f/{figure_id}.{kind}" for kind in files}
-        page_url = f"{base}/f/{figure_id}"
+        base = base_url.rstrip("/")
+        urls = {kind: f"{base}/f/{figure_id}.{kind}" for kind in files} if base else {}
+        page_url = f"{base}/f/{figure_id}" if base else None
         directory.touch()
 
         self._since_sweep += 1
@@ -220,6 +228,14 @@ class Publisher:
             logger.warning("Rasterising %s to %s failed: %s", svg_path.name, kind, exc)
             return None
         return out_path if out_path.exists() else None
+
+
+def _request_base_url() -> str:
+    """The origin this call arrived on, or '' when there is no HTTP request (stdio, unit tests)."""
+    try:
+        return str(get_http_request().base_url).rstrip("/")
+    except RuntimeError:
+        return ""
 
 
 def get_publisher(ctx: Context = CurrentContext()) -> Publisher:

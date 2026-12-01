@@ -61,7 +61,7 @@ def rejected_contract(exc: ValidationError) -> AppToolError:
     """
     parts = []
     for error in exc.errors():
-        location = ".".join(str(part) for part in error["loc"])
+        location = ".".join(str(part) for part in error["loc"]) or "figure"
         parts.append(f"`{location}`: {error['msg']}")
     return AppToolError(
         ErrorCode.INVALID_INPUT,
@@ -77,25 +77,30 @@ def refused_figure(exc: ValueError) -> AppToolError:
     )
 
 
-def figure_result(view: FigureView, summary: str) -> ToolResult:
+def figure_result(view: FigureView, summary: str, include_image: bool = True) -> ToolResult:
     """The tool's answer: readable text for the model, structured content for the app viewer.
 
     `structured_content` is not a convenience here -- it is the interface the MCP App resource
     reads. The text branch matters just as much: a client without the extension gets the summary,
     the file paths and the warnings, and the figure exists on disk either way.
+
+    `include_image` is False when the caller already receives the SVG through the app: sending a
+    185 KB SVG and a 300 KB PNG of the same figure doubles the payload for nothing.
     """
     lines = [summary]
     if view.urls:
         lines.append("Downloads: " + " | ".join(f"{kind.upper()} {url}" for kind, url in view.urls.items()))
-    if view.page_url:
-        lines.append(f"Page: {view.page_url}")
-    lines.append("Files: " + " | ".join(f"{kind.upper()} {path}" for kind, path in view.files.items()))
+        if view.page_url:
+            lines.append(f"Page: {view.page_url}")
+    else:
+        # A remote client cannot read this filesystem; the URLs are the export there.
+        lines.append("Files: " + " | ".join(f"{kind.upper()} {path}" for kind, path in view.files.items()))
     if view.warnings:
         lines.append("Warnings: " + " ".join(view.warnings))
     lines.append(ANSWER_HINT)
 
     content: list[TextContent | ImageContent] = [TextContent(type="text", text="\n".join(lines))]
-    image = _inline_png(view)
+    image = _inline_png(view) if include_image else None
     if image is not None:
         content.append(image)
     return ToolResult(

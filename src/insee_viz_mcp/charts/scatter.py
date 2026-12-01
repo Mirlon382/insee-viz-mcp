@@ -21,7 +21,7 @@ from ..style import (
     series_colors,
     text_width,
 )
-from ..svgkit import baseline, document, header, legend, line, notes, text
+from ..svgkit import baseline, document, header, legend, line, notes, spoken_description, text
 
 PLOT_H = 330.0
 LEFT_ROOM = 58.0
@@ -167,10 +167,4 @@ def render_scatter(spec: ScatterSpec, th=DEFAULT_THEME) -> str:
 
 
 def _description(meta) -> str:
-    bits = [meta.title]
-    if meta.unit:
-        bits.append(meta.unit)
-    if meta.lecture:
-        bits.append(f"Lecture : {meta.lecture}")
-    bits.append(f"Source : {meta.source}")
-    return ". ".join(bits)
+    return spoken_description(meta)

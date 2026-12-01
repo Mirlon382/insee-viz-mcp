@@ -6,7 +6,7 @@ from __future__ import annotations
 from .. import geo
 from ..models.figures import MapSpec
 from ..style import DEFAULT_THEME, MARGIN, MUTED, NO_DATA, WIDTH, fr_num, ramp, text_width
-from ..svgkit import document, header, notes, rect, text
+from ..svgkit import document, header, notes, rect, spoken_description, text
 
 MAP_H = 610.0
 
@@ -24,7 +24,7 @@ def _quantile(values: list[float], q: float) -> float:
 def class_breaks(spec: MapSpec, values: list[float]) -> list[float]:
     if spec.thresholds:
         if len(spec.thresholds) != spec.classes - 1:
-            raise ValueError(f"thresholds must contain {spec.classes - 1} bounds for {spec.classes} classes")
+            raise ValueError(f"thresholds must contain {spec.classes - 1} bounds for {spec.classes} classes.")
         return sorted(spec.thresholds)
     if spec.method == "quantile":
         return [_quantile(values, i / spec.classes) for i in range(1, spec.classes)]
@@ -129,14 +129,7 @@ def render_map(spec: MapSpec, th=DEFAULT_THEME, hue: str = "blue") -> str:
 
 
 def _description(meta) -> str:
-    """What a screen reader should hear: the title, the reading, and the source."""
-    bits = [meta.title]
-    if meta.unit:
-        bits.append(meta.unit)
-    if meta.lecture:
-        bits.append(f"Lecture : {meta.lecture}")
-    bits.append(f"Source : {meta.source}")
-    return ". ".join(bits)
+    return spoken_description(meta)
 
 
 def _class_labels(breaks: list[float], spec: MapSpec) -> list[str]:

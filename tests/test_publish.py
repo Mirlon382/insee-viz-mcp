@@ -81,6 +81,17 @@ async def test_urls_are_built_on_the_public_base_url(tmp_path: Path):
     assert "csv" in published.urls
 
 
+async def test_without_an_origin_no_urls_are_claimed(tmp_path: Path):
+    """Stdio has no origin; a client reading the files must not be handed `/f/<id>.svg`."""
+    publisher = Publisher(out_dir=tmp_path, rasteriser=None)
+
+    published = await publisher.publish(SVG, META, table=TABLE)
+
+    assert published.urls == {}
+    assert published.page_url is None
+    assert Path(published.files["svg"]).exists()
+
+
 async def test_a_failing_rasteriser_keeps_the_svg(tmp_path: Path):
     publisher = Publisher(out_dir=tmp_path, rasteriser="/bin/false")
 
@@ -152,6 +163,30 @@ def test_the_png_is_inlined_for_a_client_that_renders_images(tmp_path: Path):
     assert block is not None
     assert block.type == "image"
     assert block.mime_type == "image/png"
+
+
+def test_an_app_client_does_not_receive_a_second_copy_as_png(tmp_path: Path):
+    """The app already has the SVG; a 300 KB PNG of the same figure is dead weight."""
+    from insee_viz_mcp.models.results import FigureView
+    from insee_viz_mcp.tools.figures.common import figure_result
+
+    png = tmp_path / "figure.png"
+    png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 64)
+    view = FigureView(
+        kind="bars",
+        svg="<svg/>",
+        has_inline_svg=True,
+        slug="x",
+        title="Un titre",
+        declaration="Un titre",
+        notes={"source": "Insee."},  # type: ignore[arg-type]
+        table=TABLE,
+        files={"png": str(png)},
+    )
+
+    result = figure_result(view, "Bars ready.", include_image=False)
+
+    assert [block.type for block in result.content] == ["text"]
 
 
 def test_an_oversized_png_is_not_inlined(tmp_path: Path, monkeypatch):

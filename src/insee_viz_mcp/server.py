@@ -13,12 +13,11 @@ from fastmcp import FastMCP
 from fastmcp.server.lifespan import Lifespan
 from fastmcp.server.middleware.error_handling import ErrorHandlingMiddleware
 from fastmcp.server.middleware.logging import LoggingMiddleware
-from fastmcp.server.middleware.rate_limiting import SlidingWindowRateLimitingMiddleware
 from fastmcp.server.middleware.timing import TimingMiddleware
 
 from .lifespan import build_lifespan
 from .logging import build_logging_config, configure_logging
-from .middleware import BearerGate, RenderBudget
+from .middleware import BearerGate, ContractError, RenderBudget, ToolCallRateLimit
 from .prompts import register_prompts
 from .resources import register_resources
 from .resources.uris import GUIDE_URI, SKILL_URI
@@ -88,16 +87,18 @@ def create_mcp(app_settings: Settings, lifespan: Lifespan | None = None) -> Fast
             include_traceback=True,
         ),
     )
+    server.add_middleware(ContractError())
+    # Auth before the budget: an unauthenticated caller must not consume the shared quota.
+    if app_settings.auth_token:
+        server.add_middleware(BearerGate(app_settings.auth_token))
     server.add_middleware(
-        SlidingWindowRateLimitingMiddleware(
+        ToolCallRateLimit(
             max_requests=app_settings.rate_limit_max_requests,
             window_minutes=app_settings.rate_limit_window_minutes,
             get_client_id=resolve_client_host,
         ),
     )
     server.add_middleware(RenderBudget(limit=app_settings.max_concurrent_renders))
-    if app_settings.auth_token:
-        server.add_middleware(BearerGate(app_settings.auth_token))
     server.add_middleware(TimingMiddleware())
     server.add_middleware(LoggingMiddleware())
     return server
@@ -107,6 +108,11 @@ mcp = create_mcp(settings)
 
 if settings.mcp_transport == "http" and settings.allowed_hosts == ["*"]:
     logger.warning("allowed_hosts is ['*']. Set ALLOWED_HOSTS before exposing the server publicly.")
+if settings.auth_token and settings.mcp_transport == "stdio":
+    logger.warning(
+        "AUTH_TOKEN is set but stdio carries no HTTP headers: every request will be refused. "
+        "Unset it for a client that launches this process itself."
+    )
 
 # Enforced rather than "auto": this server can be published under a real hostname, so it should check
 # the one it was reached by instead of leaving the decision to a heuristic. Kept at module level so
