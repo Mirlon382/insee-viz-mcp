@@ -70,15 +70,19 @@ def register_routes(app, settings: Settings) -> None:
         path = out_dir / figure_id / FILENAMES[ext]
         if not path.is_file():
             return Response("Not found", status_code=404)
+        # `?download=1` is what the viewer's buttons use: a cross-origin `download` attribute is
+        # ignored, so the only reliable "save this" is a Content-Disposition from this origin.
+        wants_download = request.query_params.get("download") in {"1", "true", "yes"}
+        inline = ext in INLINE_TYPES and not wants_download
         return FileResponse(
             path,
             media_type=CONTENT_TYPES[ext],
             headers=cache,
-            # An SVG opened from a chat should display, not download; the page's own links carry
-            # `download` for the save case. The filename is the hash, so two figures never collide
-            # in the user's downloads folder.
+            # An SVG opened from a chat should display, not download; the explicit download
+            # parameter keeps the save case working. The filename is the hash, so two figures
+            # never collide in the user's downloads folder.
             filename=f"{figure_id}.{ext}",
-            content_disposition_type="inline" if ext in INLINE_TYPES else "attachment",
+            content_disposition_type="inline" if inline else "attachment",
         )
 
     async def healthz(_: Request) -> Response:
@@ -116,7 +120,7 @@ def _page(out_dir: Path, figure_id: str, base: str, request: Request) -> Respons
         else ""
     )
     links = "\n".join(
-        f'  <a href="{esc(origin)}/f/{figure_id}.{ext}" download>{label}</a>'
+        f'  <a href="{esc(origin)}/f/{figure_id}.{ext}?download=1" download>{label}</a>'
         for ext, label in (
             ("png", "Télécharger le PNG"),
             ("svg", "Télécharger le SVG"),

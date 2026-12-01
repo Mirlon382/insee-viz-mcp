@@ -74,17 +74,82 @@
     el("kind").textContent = names[kind] || "figure";
   }
 
+  function empty(text) {
+    const node = document.createElement("div");
+    node.className = "empty";
+    node.textContent = text;
+    return node;
+  }
+
+  // The SVG is server-rendered, but "trusted" is an assumption, not a guarantee: one missed
+  // escape in a label would make an inline SVG script run inside the host's iframe. Parse it as
+  // a document, drop the active parts, and insert the resulting nodes -- never an HTML string.
+  function safeSvg(markup) {
+    if (!markup) return null;
+    const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
+    if (doc.getElementsByTagName("parsererror").length) return null;
+    const root = document.importNode(doc.documentElement, true);
+    root.querySelectorAll("script, foreignObject, style").forEach((node) => node.remove());
+    for (const node of [root, ...root.querySelectorAll("*")]) {
+      for (const attr of Array.from(node.attributes)) {
+        const name = attr.name.toLowerCase();
+        const value = attr.value.replace(/[\u0000-\u0020]+/g, "").toLowerCase();
+        const externalHref = name.endsWith("href") && value && !value.startsWith("#");
+        if (name.startsWith("on") || value.startsWith("javascript:") || externalHref) {
+          node.removeAttribute(attr.name);
+        }
+      }
+    }
+    return root;
+  }
+
+  function renderTable(table) {
+    const node = document.createElement("table");
+    const head = node.createTHead().insertRow();
+    for (const [index, label] of (table.columns || []).entries()) {
+      const cell = document.createElement("th");
+      if (index) cell.className = "num";
+      cell.textContent = label ?? "";
+      head.append(cell);
+    }
+    const body = node.createTBody();
+    for (const row of table.rows || []) {
+      const tr = body.insertRow();
+      for (const [index, value] of (row || []).entries()) {
+        const cell = tr.insertCell();
+        if (index) cell.className = "num";
+        cell.textContent = value ?? "";
+      }
+    }
+    el("tablewrap").replaceChildren(node);
+  }
+
+  function renderWarnings(warnings) {
+    const box = el("warn");
+    box.hidden = !warnings.length;
+    if (!warnings.length) {
+      box.replaceChildren();
+      return;
+    }
+    const lead = document.createElement("p");
+    lead.textContent = "À corriger pour une figure conforme :";
+    lead.style.margin = "0";
+    const list = document.createElement("ul");
+    for (const warning of warnings) {
+      const item = document.createElement("li");
+      item.textContent = warning;
+      list.append(item);
+    }
+    box.replaceChildren(lead, list);
+  }
+
   function render(payload) {
     if (!payload) return;
     current = typeof payload === "string" ? JSON.parse(payload) : payload;
     setKind(current.kind);
 
-    const svg = (current.svg || "").replace(/^<\?xml[^>]*\?>\s*/, "");
-    if (svg) {
-      el("chart").innerHTML = svg;          // server-rendered, trusted server output
-    } else {
-      el("chart").innerHTML = '<div class="empty">Figure indisponible.</div>';
-    }
+    const svg = safeSvg((current.svg || "").replace(/^<\?xml[^>]*\?>\s*/, ""));
+    el("chart").replaceChildren(svg || empty("Figure indisponible."));
 
     const notes = current.notes || {};
     const parts = [];
@@ -93,31 +158,19 @@
     if (notes.source) parts.push("Source : " + notes.source);
     el("caption").textContent = parts.join("  ·  ");
 
-    const warnings = current.warnings || [];
-    if (warnings.length) {
-      el("warn").hidden = false;
-      el("warn").innerHTML = "À corriger pour une figure conforme :<ul>" +
-        warnings.map(w => `<li>${w}</li>`).join("") + "</ul>";
-    } else {
-      el("warn").hidden = true;
-    }
+    renderWarnings(current.warnings || []);
 
     const table = current.table;
-    if (table) {
-      const head = (table.columns || []).map((c, i) =>
-        `<th class="${i ? 'num' : ''}">${c}</th>`).join("");
-      const body = (table.rows || []).map(r =>
-        "<tr>" + r.map((c, i) => `<td class="${i ? 'num' : ''}">${c ?? ""}</td>`).join("") + "</tr>").join("");
-      el("tablewrap").innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
-    }
+    if (table) renderTable(table);
 
     const urls = current.urls || {};
+    const download = (url) => (url ? url + (url.includes("?") ? "&" : "?") + "download=1" : "");
     const page = current.page_url || urls.svg || "";
     el("btn-png").hidden = !urls.png;
-    if (urls.png) el("btn-png").href = urls.png;
+    if (urls.png) el("btn-png").href = download(urls.png);
     el("btn-data").hidden = !urls.csv;
-    if (urls.csv) el("btn-data").href = urls.csv;
-    el("btn-svg").dataset.url = urls.svg || "";
+    if (urls.csv) el("btn-data").href = download(urls.csv);
+    el("btn-svg").dataset.url = download(urls.svg);
     el("btn-copy").dataset.link = page;
 
     const files = current.files || {};
@@ -171,7 +224,9 @@
     new ResizeObserver(resize).observe(document.body);
     resize();
   } catch (err) {
-    el("chart").innerHTML = '<div class="empty">Client sans support MCP Apps : utilisez le fichier SVG renvoyé par l’outil.</div>';
+    el("chart").replaceChildren(
+      empty("Client sans support MCP Apps : utilisez le fichier SVG renvoyé par l’outil."),
+    );
   }
 </script>
 </body>
