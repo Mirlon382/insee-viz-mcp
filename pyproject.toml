@@ -1,6 +1,6 @@
 [project]
 name = "insee-viz-mcp"
-version = "0.3.1"
+version = "0.4.0"
 description = "MCP app that produces standardised Insee-style figures (map, symbol map, bars, line, scatter, combo) for an LLM"
 readme = "README.md"
 license = "MIT"

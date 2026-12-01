@@ -1,8 +1,11 @@
-"""What the server publishes under SEP-2640: one Agent Skill, and the doctrine at two addresses.
+"""What the server publishes under SEP-2640: three Agent Skills, and the doctrine at two addresses.
 
 These go through `fastmcp.Client` with the Skills client extension registered -- what a host that
 implements the extension does -- rather than calling the provider directly, so they prove the
 capability negotiation, the manifest and the resource reads, not just the folder scan.
+
+They loop over `SKILLS`: a fourth skill inherits every invariant for free, and a skill that stops
+being served fails here instead of silently vanishing from the catalog.
 """
 
 import hashlib
@@ -16,13 +19,17 @@ from mcp_types import INVALID_PARAMS
 
 from insee_viz_mcp.resources.uris import GUIDE_URI
 
-SKILL_URI = "skill://insee-figure/SKILL.md"
+SKILLS = ("insee-figure", "insee-cartes", "insee-dossier")
 DOCTRINE_URI = "skill://insee-figure/references/doctrine.md"
 SKILLS_EXTENSION = "io.modelcontextprotocol/skills"
 
 # A relative reference in a SKILL.md is resolved by the host against the skill's root.
 REFERENCE = re.compile(r"`(references/[A-Za-z0-9_./-]+)`")
 TOOL_MENTION = re.compile(r"\b(render_[a-z_]+|recommend_chart)\b")
+
+
+def skill_uri(name: str) -> str:
+    return f"skill://{name}/SKILL.md"
 
 
 async def test_the_skills_extension_is_declared_next_to_resources(server):
@@ -35,56 +42,69 @@ async def test_the_skills_extension_is_declared_next_to_resources(server):
     assert SKILLS_EXTENSION in capabilities.extensions
 
 
-async def test_the_doctrine_is_listed_as_a_skill_with_its_whole_manifest(server):
+async def test_every_skill_folder_is_served_with_its_whole_manifest(server):
     async with Client(server, extensions=[SkillsClientExtension()]) as client:
         skills = await client.list_skills()
 
-    assert [str(skill.uri) for skill in skills] == [SKILL_URI]
-    entry = skills[0]
-    assert entry.frontmatter.root["name"] == "insee-figure"
-    assert entry.frontmatter.root["description"]
-    assert len(entry.frontmatter.root["description"]) <= 1024
-    assert {str(resource.uri) for resource in entry.resources} == {SKILL_URI, DOCTRINE_URI}
+    assert {str(skill.uri) for skill in skills} == {skill_uri(name) for name in SKILLS}
+    for entry in skills:
+        name = entry.frontmatter.root["name"]
+        description = entry.frontmatter.root["description"]
+        assert description and len(description) <= 1024
+        uris = {str(resource.uri) for resource in entry.resources}
+        assert skill_uri(name) in uris
+        assert len(uris) == len(entry.resources), "a manifest cannot repeat a file"
 
 
 async def test_every_served_file_matches_its_advertised_size_and_digest(server):
     async with Client(server, extensions=[SkillsClientExtension()]) as client:
-        entry = (await client.list_skills())[0]
-        for resource in entry.resources:
-            contents = await client.read_resource(str(resource.uri))
-            payload = contents[0].text.encode("utf-8")
-            assert len(payload) == resource.size, resource.uri
-            assert resource.digest == "sha256:" + hashlib.sha256(payload).hexdigest()
+        for entry in await client.list_skills():
+            for resource in entry.resources:
+                contents = await client.read_resource(str(resource.uri))
+                payload = contents[0].text.encode("utf-8")
+                assert len(payload) == resource.size, resource.uri
+                assert resource.digest == "sha256:" + hashlib.sha256(payload).hexdigest()
 
 
-async def test_the_skill_name_is_readable_off_its_uri(server):
+async def test_every_skill_name_is_readable_off_its_uri(server):
     async with Client(server, extensions=[SkillsClientExtension()]) as client:
-        entry = (await client.list_skills())[0]
+        skills = await client.list_skills()
 
-    # The last segment of the skill path must equal the frontmatter name, so `skill://insee-figure`
-    # identifies the skill without opening SKILL.md.
-    assert str(entry.uri).rsplit("/", 2)[-2] == entry.frontmatter.root["name"]
+    # The last segment of a skill's path must equal its frontmatter name, so the URI names the
+    # skill without opening SKILL.md.
+    for entry in skills:
+        assert str(entry.uri).rsplit("/", 2)[-2] == entry.frontmatter.root["name"]
 
 
-async def test_every_reference_named_in_the_skill_body_is_published(server):
+async def test_every_reference_named_in_a_skill_body_is_published(server):
     async with Client(server, extensions=[SkillsClientExtension()]) as client:
-        body = (await client.read_resource(SKILL_URI))[0].text
-        published = {str(resource.uri) for resource in (await client.list_skills())[0].resources}
+        for entry in await client.list_skills():
+            name = entry.frontmatter.root["name"]
+            body = (await client.read_resource(skill_uri(name)))[0].text
+            published = {str(resource.uri) for resource in entry.resources}
+            for path in sorted(set(REFERENCE.findall(body))):
+                assert f"skill://{name}/{path}" in published, f"{name} names a missing {path}"
 
-    named = set(REFERENCE.findall(body))
-    assert named, "the skill must point at its reference file"
-    for path in sorted(named):
-        assert f"skill://insee-figure/{path}" in published
+
+async def test_the_grammar_skill_points_at_its_doctrine(server):
+    async with Client(server, extensions=[SkillsClientExtension()]) as client:
+        body = (await client.read_resource(skill_uri("insee-figure")))[0].text
+
+    assert "references/doctrine.md" in body
 
 
-async def test_the_skill_only_names_tools_the_server_registers(server):
+async def test_no_skill_names_a_tool_the_server_does_not_register(server):
     async with Client(server, extensions=[SkillsClientExtension()]) as client:
         tools = {tool.name for tool in await client.list_tools()}
-        body = (await client.read_resource(SKILL_URI))[0].text
+        bodies = {}
+        for entry in await client.list_skills():
+            name = entry.frontmatter.root["name"]
+            bodies[name] = (await client.read_resource(skill_uri(name)))[0].text
 
-    mentioned = set(TOOL_MENTION.findall(body))
-    assert "recommend_chart" in mentioned
-    assert mentioned <= tools, f"skill names unregistered tools: {sorted(mentioned - tools)}"
+    for name, body in bodies.items():
+        mentioned = set(TOOL_MENTION.findall(body))
+        assert mentioned, f"{name} names no tool at all"
+        assert mentioned <= tools, f"{name} names unregistered tools: {sorted(mentioned - tools)}"
 
 
 async def test_the_doctrine_has_one_copy_and_two_addresses(server):
@@ -100,9 +120,9 @@ async def test_the_doctrine_has_one_copy_and_two_addresses(server):
 
 async def test_a_skill_is_fetchable_by_uri_and_an_unknown_one_is_invalid_params(server):
     async with Client(server, extensions=[SkillsClientExtension()]) as client:
-        entry = await client.get_skill(SKILL_URI)
+        entry = await client.get_skill(skill_uri("insee-cartes"))
         with pytest.raises(MCPError) as caught:
-            await client.get_skill("skill://insee-cartes/SKILL.md")
+            await client.get_skill(skill_uri("insee-map"))
 
-    assert str(entry.uri) == SKILL_URI
+    assert str(entry.uri) == skill_uri("insee-cartes")
     assert caught.value.code == INVALID_PARAMS
