@@ -186,12 +186,19 @@ All seven are registered `READ_ONLY` — they answer from their arguments, and t
 same call always yields the same figure. The six render tools also declare the
 MCP App resource, which is what lets a host render the viewer beside the answer.
 
-Two resources:
+Two resources, and a skill:
 
 - `insee://doctrine/figures` — the full doctrine: routing table, bans, editorial
   block, typography.
 - `ui://insee-viz/view.html` — the MCP App viewer (figure, data table, PNG / SVG /
   CSV links, permalink, warnings).
+- `skill://insee-figure/SKILL.md` — the same doctrine as an Agent Skill
+  ([SEP-2640](https://modelcontextprotocol.io/seps/2640-skills-extension), the
+  `io.modelcontextprotocol/skills` extension). A host that implements it lists the
+  skill with `skills/list`, loads it only when a figure is asked for, and checks
+  every file against its SHA-256 manifest. `references/doctrine.md` holds the one
+  copy of the guide; `insee://doctrine/figures` serves the same bytes, so a client
+  without the extension loses nothing.
 
 And a prompt, `figure_insee(donnees, objectif?)`, that wraps the whole workflow
 for hosts that surface prompts.
@@ -487,6 +494,7 @@ src/insee_viz_mcp/
     figures/{map,symbol_map,bars,line,scatter,combo}.py  # one form per module
     figures/common.py         # warnings, refusals, the ToolResult shape
   resources/                  # doctrine + app viewer + their URIs
+  skills.py                   # publishes the Agent Skills (SEP-2640)
   prompts/figure.py           # the prepared workflow
   utils/                      # publish.py (files + rasteriser), apps.py, client_host.py
   routes.py                   # /f/<id>, /healthz, /metrics
@@ -496,7 +504,8 @@ src/insee_viz_mcp/
   style.py                    # palette, typography, French number formatting
   svgkit.py                   # SVG primitives, header, notes block
   geo.py                      # Lambert-93 projection, bundled contours
-  data/{guide.md,view.html,*.geojson}
+  data/{view.html,*.geojson}
+  data/skills/insee-figure/{SKILL.md,references/doctrine.md}
 examples/make_demo.py         # the demo figures
 ROADMAP.md                    # what is done, what is next, and the estimates
 tests/                        # speak the real protocol; conftest points the output at tmp_path
