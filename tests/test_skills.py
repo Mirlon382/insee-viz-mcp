@@ -17,7 +17,7 @@ from fastmcp.skills.client import SkillsClientExtension
 from mcp.shared.exceptions import MCPError
 from mcp_types import INVALID_PARAMS
 
-from insee_viz_mcp.resources.uris import GUIDE_URI
+from insee_viz_mcp.resources.uris import GUIDE_URI, SKILL_URI
 
 SKILLS = ("insee-figure", "insee-cartes", "insee-dossier")
 DOCTRINE_URI = "skill://insee-figure/references/doctrine.md"
@@ -25,11 +25,17 @@ SKILLS_EXTENSION = "io.modelcontextprotocol/skills"
 
 # A relative reference in a SKILL.md is resolved by the host against the skill's root.
 REFERENCE = re.compile(r"`(references/[A-Za-z0-9_./-]+)`")
-TOOL_MENTION = re.compile(r"\b(render_[a-z_]+|recommend_chart)\b")
+TOOL_MENTION = re.compile(r"\b(render_[a-z_]+)\b")
 
 
 def skill_uri(name: str) -> str:
     return f"skill://{name}/SKILL.md"
+
+
+def test_the_skill_uri_constant_matches_the_folder_the_provider_scans():
+    # `SKILL_URI` is what the handshake and the prompt tell a model to load; a rename on one side
+    # without the other would point every client at a 404 with a valid-looking URI.
+    assert SKILL_URI == skill_uri(SKILLS[0])
 
 
 async def test_the_skills_extension_is_declared_next_to_resources(server):

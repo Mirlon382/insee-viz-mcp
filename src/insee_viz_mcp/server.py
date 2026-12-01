@@ -21,7 +21,7 @@ from .logging import build_logging_config, configure_logging
 from .middleware import BearerGate, RenderBudget
 from .prompts import register_prompts
 from .resources import register_resources
-from .resources.uris import GUIDE_URI
+from .resources.uris import GUIDE_URI, SKILL_URI
 from .routes import register_routes
 from .settings import Settings, load_settings
 from .skills import register_skills
@@ -32,15 +32,23 @@ settings = load_settings()
 configure_logging(settings.log_level)
 logger = logging.getLogger(__name__)
 
-# Sent to the client in the handshake. Only what belongs to no single tool: the workflow, and what a
-# failed call looks like. Which figure to call, and when, is in the tool descriptions and in the
-# doctrine resource, where it reaches the model even when a client drops these instructions.
+# Sent to the client in the handshake. Only what belongs to no single tool: how a form is chosen,
+# the workflow, and what a failed call looks like. The table itself lives in the `insee-figure`
+# skill, and the doctrine resource serves the same bytes, so a client without the skills extension
+# is not left without guidance.
 INSTRUCTIONS = dedent(f"""
-    Any chart must be produced by this server, never drawn by hand. Workflow: (1) call
-    recommend_chart with the columns you have; (2) call the render tool it names; (3) fill
-    meta.title, meta.source and meta.unit, and preferably meta.lecture and meta.champ; (4) answer
-    with the figure and its Lecture / Champ / Source block, quoting only values present in the data.
-    The full doctrine is at {GUIDE_URI}.
+    Any chart must be produced by this server, never drawn by hand.
+
+    There is no routing tool. The form is chosen by reading the table Insee's own figures follow:
+    the `insee-figure` skill, at {SKILL_URI}, or the same text as a resource at {GUIDE_URI} for a
+    client that does not implement skills. Load it before the first render; it carries the routing
+    table, the refusals (no pie, no radar, no commune map) and the editorial block.
+
+    Workflow: (1) find the row of that table that describes the data; (2) call the render tool it
+    names; (3) fill meta.title, meta.source and meta.unit, preferably meta.lecture and meta.champ;
+    (4) answer with the figure and its Lecture / Champ / Source block, quoting only values present
+    in the data. Two skills extend it: `insee-cartes` for the two map forms, `insee-dossier` for a
+    coherent set of figures.
 
     A figure that is missing part of its editorial block still renders, and says what is missing in
     `warnings`. A figure that cannot be drawn answers with a message beginning with an error code in

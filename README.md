@@ -60,7 +60,7 @@ holds only the figure logic.
 | one indicator + period | line chart, time-proportional axis, direct end labels, up to 9 series, optional second axis and log scale | `render_line` |
 | components + a total in another unit | columns + line on a second axis, or stacked areas | `render_combo` |
 | two numerics | scatter, optional groups and fit line | `render_scatter` |
-| one row, a pie chart request | refused, with the reason and the alternative | `recommend_chart` |
+| one row, a pie chart request | no figure: the doctrine refuses it and gives the alternative | — |
 
 Every figure carries a title that states a result, the unit under the title, and
 a footer in Insee's order: `Lecture :` (one sentence with a value), `Champ :`
@@ -84,9 +84,9 @@ from the Insee data files shipped in `examples/data/`.
 
 **What happens**
 
-1. `recommend_chart` sees a geography column and returns *carte choroplèthe* —
-   plus the warning that a map must show a rate, a density or a share, never a
-   raw count.
+1. The routing table in the `insee-figure` skill sends a geography column to a
+   choropleth — and says that a map must show a rate, a density or a share,
+   never a raw count.
 2. The model calls
    `render_map(rows=…, level="departement", thresholds=[50, 75, 150, 300], decimals=0)`.
 3. The tool answers:
@@ -135,18 +135,18 @@ known point, and a hole in the data breaks the line instead of interpolating it.
 
 ## What it refuses
 
-The guide is as much a filter as a renderer. Real responses from
-`recommend_chart`:
+The doctrine is as much a filter as a renderer. From the `insee-figure` skill
+(the same text at `insee://doctrine/figures`):
 
-> **Pas de camembert** : Insee n'en publie pas — zéro sur les 232 figures de
-> l'échantillon. Des barres classées montrent les mêmes parts et se comparent
-> exactement ; garder le cercle uniquement si le client l'exige explicitement.
+> Camembert, donut, 3D, ombres, dégradés décoratifs. **Zéro camembert sur 232
+> figures** : des barres classées montrent les mêmes parts et se comparent
+> exactement.
 
-> **Pas de radar** : deux figures sur 232, et le format ne se lit pas sans
-> apprentissage. Une courbe, des barres ou un nuage disent la même chose.
+> Radar / polaire : 2 figures sur 232, et le format ne se lit pas sans
+> apprentissage.
 
-> **Carte de commune impossible** : la géométrie livrée est métropolitaine,
-> départements et régions. Une maille plus fine demande ses propres contours.
+> Une carte de commune ou d'EPCI : la géométrie livrée est métropolitaine,
+> départements et régions.
 
 And `render_bars` refuses to draw an unreadable wall of bars — a refusal the
 caller can act on, so it carries an error code:
@@ -171,7 +171,6 @@ moyenne 8,1 minutes ...'.
 
 | Tool | Arguments | Purpose |
 |---|---|---|
-| `recommend_chart` | `columns[{name,kind,distinct,example}]`, `row_count`, `goal?` | Chooses the form, returns the parameter contract and the pitfalls |
 | `render_map` | `rows[{code,value,name?}]`, `meta`, `level`, `classes`, `method`, `thresholds`, `decimals`, `value_suffix`, `ramp`, `credit` | Choropleth (départements or régions), four ramps |
 | `render_symbol_map` | same rows, `hue`, `decimals`, `value_suffix`, `credit` | Proportional-symbol map for a volume |
 | `render_bars` | `rows[{label,value,series?}]`, `meta`, `orientation`, `sort`, `highlight`, `show_values`, `decimals`, `value_suffix`, `stacking` | 1 series, 2–8 grouped, or stacked (normal / 100 %) |
@@ -182,9 +181,11 @@ moyenne 8,1 minutes ...'.
 `meta` is `FigureMeta`: `title` and `source` required, `unit` strongly expected,
 `lecture`/`champ` recommended, optional `number` (`Figure 2 – …`) and `brand`.
 
-All seven are registered `READ_ONLY` — they answer from their arguments, and the
-same call always yields the same figure. The six render tools also declare the
-MCP App resource, which is what lets a host render the viewer beside the answer.
+Six tools, all `READ_ONLY` — they answer from their arguments, and the same call
+always yields the same figure. There is no routing tool: which form to call is
+decided by the table in the `insee-figure` skill, which is where Insee's own
+grammar lives, and by nothing else. Each tool declares the MCP App resource,
+which is what lets a host render the viewer beside the answer.
 
 Two resources, and three skills:
 
@@ -393,7 +394,7 @@ storage first — the URLs would not change.
 ## How it works
 
 ```
-LLM ──recommend_chart──▶ form + contract
+LLM ──reads the skill──▶ form + contract
  │                             │
  └──render_map / bars / line───┘
             │
@@ -403,9 +404,9 @@ LLM ──recommend_chart──▶ form + contract
                                        └──▶ structuredContent ──▶ MCP App viewer
 ```
 
-The ordering matters: routing runs before any drawing, so the model cannot pick
-a chart type by taste; and rendering is pure Python, so the same input always
-produces the same bytes. The SVG is placed in `structuredContent` **only when
+The ordering matters: the form is read from the table before anything is drawn,
+so a chart type cannot be picked by taste; and rendering is pure Python, so the
+same input always produces the same bytes. The SVG is placed in `structuredContent` **only when
 the client declared the MCP Apps extension** — a 180 KB map never lands in a
 text-only model's context; that client still gets the file paths and the summary.
 
@@ -452,7 +453,7 @@ uv run ruff check . && uv run ruff format --check .
   path, every département is drawn, legend ranges are human-readable, thresholds
   must match the class count;
 - the MCP surface through a real client (`fastmcp.Client`, not a direct call):
-  the seven tools are registered and annotated read-only, no `Depends` parameter
+  the six renderers are registered and annotated read-only, no `Depends` parameter
   leaks into an input schema, the viewer and the doctrine are readable, the
   prompt is listed, the SVG is withheld from a client without the extension,
   missing metadata is reported as warnings, >14 categories answers
@@ -468,8 +469,8 @@ uv run ruff check . && uv run ruff format --check .
 - both transports: `http` is the default and answers an `initialize` through the
   ASGI app, `MCP_TRANSPORT=stdio` answers the same handshake on a subprocess's
   pipes;
-- routing: geography → map, date → line, category → bars, parts of a whole → stacked,
-  contributions → combo, two numerics → scatter, one row → no figure.
+- the handshake names the skill and the doctrine resource and says there is no routing
+  tool, the prompt points at the same table, and the doctrine names every renderer.
 
 CI runs the same gates on Python 3.12 and 3.13, then builds the image, waits for
 its healthcheck and draws a figure inside the container.
@@ -493,10 +494,9 @@ src/insee_viz_mcp/
   logging.py                  # log format and level
   lifespan.py                 # the publisher and the contour cache, opened once
   errors/                     # AppToolError + ErrorCode
-  models/                     # figures.py (the contract), routing.py, results.py
+  models/                     # figures.py (the contract), results.py
   tools/
     __init__.py               # the single registration point
-    guidance/tools.py         # recommend_chart
     figures/{map,symbol_map,bars,line,scatter,combo}.py  # one form per module
     figures/common.py         # warnings, refusals, the ToolResult shape
   resources/                  # doctrine + app viewer + their URIs

@@ -14,8 +14,11 @@ chiffre seul : une valeur se dit dans une phrase, pas dans une figure à une bar
 
 ## Les quatre étapes
 
-1. `recommend_chart` avec le profil des colonnes et le nombre de lignes. Il rend la forme et
-   l'outil de rendu à appeler.
+Il n'y a pas d'outil de routage : la table de `references/doctrine.md` est la décision, et c'est
+celle des figures qu'Insee publie.
+
+1. Trouver la ligne de cette table qui décrit les données — géographie, temps, catégories, deux
+   numériques, parties d'un tout : elle nomme la forme et l'outil.
 2. Appeler cet outil avec les lignes de données et `meta`.
 3. Remplir `meta.title` (une phrase qui énonce le résultat, sans point final), `meta.source`
    (producteur, opération, millésime) et `meta.unit` (`en %`, `en minutes`, `indice base 100 en
