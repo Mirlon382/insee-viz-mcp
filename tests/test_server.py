@@ -11,15 +11,22 @@ from pathlib import Path
 from fastmcp import Client
 from support import BARS, LINE, MAP, META
 
-from insee_viz_mcp.resources.uris import GUIDE_URI, VIEW_URI
+from insee_viz_mcp.resources.uris import GUIDE_URI, SKILL_URI, VIEW_URI
 
 
-async def test_the_four_tools_are_registered_with_their_schemas(server):
+async def test_the_six_render_tools_are_registered_with_their_schemas(server):
     async with Client(server) as client:
         tools = {tool.name: tool for tool in await client.list_tools()}
 
-    # Subset, not equality: adding a figure form must not turn this test red.
-    assert {"recommend_chart", "render_bars", "render_line", "render_map"} <= set(tools)
+    # The surface is exactly the six renderers: choosing a form is a reading step, not a tool.
+    assert set(tools) == {
+        "render_map",
+        "render_symbol_map",
+        "render_bars",
+        "render_line",
+        "render_scatter",
+        "render_combo",
+    }
     # A Depends parameter never reaches the input schema: the model only sees real arguments.
     assert list(tools["render_bars"].input_schema["properties"]) == [
         "rows",
@@ -62,7 +69,18 @@ async def test_the_workflow_prompt_is_published(server):
         rendered = await client.get_prompt("figure_insee", {"donnees": "densite par departement"})
 
     assert "figure_insee" in prompts
-    assert "recommend_chart" in rendered.messages[0].content.text
+    text = rendered.messages[0].content.text
+    assert "insee-figure" in text and "insee://doctrine/figures" in text
+
+
+async def test_the_handshake_explains_where_routing_lives(server):
+    """The removed router leaves a hole in the handshake unless the skill is named there."""
+    instructions = server.instructions
+
+    assert SKILL_URI in instructions
+    assert GUIDE_URI in instructions  # the same bytes, for a client without the extension
+    assert "recommend_chart" not in instructions
+    assert "no routing tool" in instructions
 
 
 async def test_render_bars_returns_the_app_payload(server):
@@ -148,29 +166,6 @@ async def test_a_contract_the_schema_cannot_express_is_refused_with_a_code(serve
     text = result.content[0].text
     assert "INVALID_INPUT" in text
     assert "`rows`" in text
-
-
-async def test_recommend_chart_routes_each_shape(server):
-    async def ask(columns, rows=100):
-        async with Client(server) as client:
-            return await client.call_tool("recommend_chart", {"columns": columns, "row_count": rows})
-
-    geo = await ask([{"name": "dep", "kind": "geography", "example": "75"}, {"name": "densite", "kind": "numeric"}])
-    assert "render_map" in geo.content[0].text
-
-    time = await ask([{"name": "periode", "kind": "date", "example": "2024-01"}, {"name": "prix", "kind": "numeric"}])
-    assert "render_line" in time.content[0].text
-
-    category = await ask(
-        [{"name": "secteur", "kind": "category", "distinct": 4}, {"name": "emploi", "kind": "numeric"}]
-    )
-    assert "render_bars" in category.content[0].text
-
-    single = await ask([{"name": "valeur", "kind": "numeric"}], rows=1)
-    assert "Aucune figure" in single.content[0].text
-
-    two_numeric = await ask([{"name": "a", "kind": "numeric"}, {"name": "b", "kind": "numeric"}])
-    assert "nuage de points" in two_numeric.content[0].text
 
 
 async def test_the_doctrine_names_every_form(server):

@@ -1,4 +1,4 @@
-"""Scatter: the form the router used to refuse for two numeric columns."""
+"""Scatter: the form for two numeric columns, which no other renderer can draw."""
 
 import xml.etree.ElementTree as ET
 
@@ -7,8 +7,6 @@ from pydantic import ValidationError
 
 from insee_viz_mcp.charts import render_scatter
 from insee_viz_mcp.models.figures import FigureMeta, ScatterRow, ScatterSpec
-from insee_viz_mcp.models.routing import ColumnProfile
-from insee_viz_mcp.tools.guidance.tools import recommend_chart
 
 META = FigureMeta(
     title="Le taux de chômage augmente avec la part de peu diplômés",
@@ -64,14 +62,3 @@ def test_groups_get_a_legend():
 def test_too_few_points_is_not_a_spec_error():
     with pytest.raises(ValidationError):
         ScatterSpec(rows=[ScatterRow(x=1, y=1)], meta=META)
-
-
-def test_router_sends_two_numerics_to_the_scatter():
-    columns = [
-        ColumnProfile(name="taux_chomage", kind="numeric"),
-        ColumnProfile(name="part_diplomes", kind="numeric"),
-    ]
-    advice = recommend_chart(columns=columns, row_count=40, goal="relation entre les deux")
-    assert "render_scatter" in advice
-    assert "nuage" in advice
-    assert "Hors périmètre" not in advice

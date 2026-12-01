@@ -60,6 +60,14 @@ Consequences, and the whole reason for this roadmap:
    `©IGN-Insee` only when the data is Insee's, and every figure keeps its `Source :` line.
 5. **No pie, no 3D, no radar.** Radar is 2 figures out of 232 and costs a whole polar
    engine; it stays out until someone asks with a use case.
+6. **No routing tool** (2026-12-01). `recommend_chart` was removed rather than fixed. On a
+   25-case corpus of realistic column profiles it scored 16/25, and the nine misses came from
+   four structural defects: the combo branch sat behind the line branch and was unreachable for
+   any dated dataset, no notion of rate vs volume (so a map of jobs was called a choropleth while
+   the same paragraph said "never a raw count"), the region level was guessed from the column
+   name, and `text` columns were dropped with a refusal claiming there was no measure. The table
+   itself was right all along: it is now read from the `insee-figure` skill, and the handshake
+   says so.
 
 ## 3. Work items, in merge order
 
@@ -128,6 +136,14 @@ missing:
 
 ## 8. Change log
 
+- **2026-12-01 (c)** — 0.5.0: **`recommend_chart` removed**. The benchmark (25 realistic column
+  profiles, 3 ambiguous cases excluded) put it at 16/25, with four structural defects behind the
+  nine misses; a classifier that contradicts its own paragraph costs more than it adds. The routing
+  table it was transcribing lives in the `insee-figure` skill, so the tool added a failure mode
+  without adding information. The handshake now says there is no routing tool, names the skill
+  (`skill://insee-figure/SKILL.md`) and the doctrine resource that serves the same bytes, and the
+  prompt points at the same table. `ColumnProfile` and `models/routing.py` went with it; the tool
+  surface is the six renderers, asserted by equality in the tests.
 - **2026-12-01 (b)** — 0.4.0: two more skills, `skill://insee-cartes/SKILL.md` and
   `skill://insee-dossier/SKILL.md`. The first splits the two map forms and fixes what makes a map
   readable (classes 4–6, publication thresholds when they exist, one vintage, `null` as grey, ramp

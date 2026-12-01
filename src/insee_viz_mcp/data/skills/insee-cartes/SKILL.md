@@ -9,9 +9,9 @@ compatibility: Nécessite render_map et render_symbol_map de insee-viz-mcp.
 
 ## Quand charger ce skill
 
-Dès qu'une colonne porte un code géographique officiel (`75`, `2A`, `971`, `11`…). Le routeur
-`recommend_chart` renvoie alors vers une carte, mais il ne distingue pas les deux formes : c'est
-ici que ça se décide.
+Dès qu'une colonne porte un code géographique officiel (`75`, `2A`, `971`, `11`…). La table de
+routage renvoie alors vers une carte, mais elle ne distingue pas les deux formes : c'est ici que ça
+se décide.
 
 ## Choroplèthe ou symboles
 

@@ -85,8 +85,11 @@ minutes », « indice base 100 en 2010 »), et l'unité de l'axe est rappelée �
 
 ## Workflow
 
-1. `recommend_chart` avec le profil des colonnes → type + outil.
-2. Appeler l'outil de rendu nommé, avec `meta.title`, `meta.source`, `meta.unit` remplis, et si
-   possible `meta.lecture` / `meta.champ`.
+Il n'y a pas d'outil de routage : la forme se lit dans la table ci-dessus, et cette table est celle
+des figures qu'Insee publie.
+
+1. Trouver la ligne qui décrit les données → la forme et l'outil.
+2. Appeler cet outil, avec `meta.title`, `meta.source`, `meta.unit` remplis, et si possible
+   `meta.lecture` / `meta.champ`.
 3. Répondre avec la figure, son bloc Lecture / Champ / Source, et le lien de téléchargement renvoyé
    par l'outil. Ne jamais citer un chiffre absent des données.

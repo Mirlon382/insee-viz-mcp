@@ -2,8 +2,8 @@
 
 A map is the form Insee uses whenever a column carries an official territory code, and it is read
 in a rate, a density, a share or an evolution -- never a raw count. The tool does not try to enforce
-that: it renders what the caller validated, and the routing tool carries the rule that keeps them
-away from counts in the first place.
+that: it renders what the caller validated, and the doctrine's routing table carries the rule that
+keeps them away from counts in the first place.
 """
 
 from typing import Literal
