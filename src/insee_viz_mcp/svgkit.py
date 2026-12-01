@@ -243,3 +243,18 @@ def document(body: str, height: float, title: str, desc: str | None = None) -> s
 
 def baseline(y: float, x0: float = MARGIN, x1: float = WIDTH - MARGIN) -> str:
     return line(x0, y, x1, y, color=AXIS, width=1)
+
+
+def spoken_description(meta) -> str:
+    """The `<desc>` a screen reader hears: title, unit, Lecture, Source, one full stop each.
+
+    Joining already-punctuated sentences with `. ` used to print `… en moyenne.. Source :`, which
+    reads as a typo in every downloaded SVG.
+    """
+    bits = [meta.title]
+    if meta.unit:
+        bits.append(meta.unit)
+    if meta.lecture:
+        bits.append(f"Lecture : {meta.lecture}")
+    bits.append(f"Source : {meta.source}")
+    return ". ".join(bit.rstrip(".") for bit in bits) + "."

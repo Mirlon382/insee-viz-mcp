@@ -31,7 +31,7 @@ from ..style import (
     text_width,
     wrap,
 )
-from ..svgkit import baseline, document, header, legend, line, notes, rect, text
+from ..svgkit import baseline, document, header, legend, line, notes, rect, spoken_description, text
 
 ROW_H = 30.0
 GROUP_BAR_H = 15.0
@@ -327,14 +327,7 @@ def _stacked_vertical(*, lab, matrix, names, colors, sy, cx, bar_w, spec) -> lis
 
 
 def _description(meta) -> str:
-    """What a screen reader should hear: the title, the reading, and the source."""
-    bits = [meta.title]
-    if meta.unit:
-        bits.append(meta.unit)
-    if meta.lecture:
-        bits.append(f"Lecture : {meta.lecture}")
-    bits.append(f"Source : {meta.source}")
-    return ". ".join(bits)
+    return spoken_description(meta)
 
 
 def _bar_geom(x, y, w, h, color, tooltip, spec, value) -> str:

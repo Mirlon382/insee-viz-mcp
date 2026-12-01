@@ -62,6 +62,12 @@ def _bars_spec(**overrides) -> BarSpec:
     return BarSpec(**kwargs)
 
 
+def test_the_spoken_description_does_not_double_the_period():
+    svg = render_bars(_bars_spec(meta=META))
+    assert "en Lozère.. Source" not in svg
+    assert "en Lozère. Source" in svg
+
+
 def test_bars_render_insee_skeleton():
     svg = render_bars(_bars_spec())
     root = ET.fromstring(svg)

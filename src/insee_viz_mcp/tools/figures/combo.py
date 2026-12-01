@@ -118,4 +118,4 @@ async def render_combo(
         page_url=published.page_url,
         warnings=warnings,
     )
-    return figure_result(view, summary)
+    return figure_result(view, summary, include_image=not inline_app)

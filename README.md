@@ -261,7 +261,7 @@ A figure is not only an SVG string in the answer. Every render writes a content-
 and returns URLs:
 
 ```
-GET /f/<id>.svg | .png | .pdf | .csv | .json   immutable, cacheable for a year
+GET /f/<id>.svg | .png | .pdf | .csv | .json   immutable, cacheable for FIGURE_TTL_HOURS
 GET /f/<id>                                    permalink page with Open Graph tags
 GET /healthz | /metrics                        probes and Prometheus counters
 ```
@@ -275,13 +275,16 @@ same URL, a second call costs nothing, and a link keeps working after a restart.
 - `data.csv` — the table behind the figure, behind a `;` separator for a French spreadsheet;
 - `figure.json` — title, unit, editorial block and table, machine-readable.
 
-Set `PUBLIC_BASE_URL` to the public origin and the URLs in the tool result point at it; leave it
-empty and they are relative, which only works same-origin. `FIGURE_TTL_HOURS` (72 by default) sweeps
-the directory; `0` keeps everything.
+Set `PUBLIC_BASE_URL` to the public origin when a proxy rewrites the scheme or host; leave it empty
+and the URLs are built from the request the tool call arrived on, which is what a client connecting
+by URL needs. On stdio there is no origin at all, so `urls` is empty and the caller uses `files`.
+`FIGURE_TTL_HOURS` (72 by default) sweeps the directory and sets the `max-age` of the files; `0`
+keeps everything and allows a year.
 
-The result also carries an `ImageContent` PNG block, so a client that renders neither an MCP App nor
-a filesystem path — ChatGPT in a text-only context, an editor without the extension — still shows
-the figure. Above `INSEE_VIZ_MAX_INLINE_PNG` bytes (600 kB default) the URL is returned instead.
+A client that does not render an MCP App — ChatGPT in a text-only context, an editor without the
+extension — also receives an `ImageContent` PNG block, so it still shows the figure. A client that
+does render the app already has the SVG and does not get a second image. Above
+`INSEE_VIZ_MAX_INLINE_PNG` bytes (600 kB default) the URL is returned instead.
 
 ### Register in Hermes
 
@@ -381,7 +384,8 @@ Three values must agree or the failure is confusing:
 
 - `ALLOWED_HOSTS` must contain the hostname the Ingress routes, or host-origin protection returns
   `421` to every request;
-- `PUBLIC_BASE_URL` must be that same public origin, or the download links point elsewhere;
+- `PUBLIC_BASE_URL` should be that same public origin when the proxy rewrites scheme or host; left
+  empty, the links are built from the request's own origin;
 - `TRUSTED_PROXY_HOSTS` must include the Ingress controller (the manifest uses `["*"]`, safe only
   because the pod is reachable exclusively through the Ingress). Without it, uvicorn sees every
   request as coming from the Ingress and rate-limits all your users as one caller.

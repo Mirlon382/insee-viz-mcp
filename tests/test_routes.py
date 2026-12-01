@@ -44,10 +44,42 @@ def test_each_export_is_served_with_its_media_type(tmp_path):
     assert client.get("/f/abc123def456.csv").headers["content-type"].startswith("text/csv")
 
 
-def test_files_are_cacheable_forever_because_the_url_contains_the_hash(tmp_path):
+def test_files_are_cacheable_for_as_long_as_they_exist(tmp_path):
+    """`immutable` for a year contradicted a 72 h sweep; the max-age now follows the TTL."""
     _figure(tmp_path)
     response = _client(tmp_path).get("/f/abc123def456.svg")
-    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert response.headers["cache-control"] == "public, max-age=259200, immutable"
+
+
+def test_a_svg_is_displayed_and_a_csv_is_saved(tmp_path):
+    _figure(tmp_path)
+    client = _client(tmp_path)
+
+    disposition = client.get("/f/abc123def456.svg").headers["content-disposition"]
+    assert disposition.startswith("inline")
+    assert 'filename="abc123def456.svg"' in disposition
+    assert client.get("/f/abc123def456.csv").headers["content-disposition"].startswith("attachment")
+
+
+def test_the_permalink_falls_back_to_the_svg_when_there_is_no_png(tmp_path):
+    """A plain `uv run` install has no rasteriser: the page must not show a broken image."""
+    directory = tmp_path / "abc123def456"
+    directory.mkdir()
+    (directory / "figure.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
+    (directory / "data.csv").write_text("Code;Valeur\n75;1\n", encoding="utf-8")
+    (directory / "figure.json").write_text(
+        json.dumps({"title": "Une densité inégale", "unit": "hab./km²", "notes": {"source": "Insee."}}),
+        encoding="utf-8",
+    )
+
+    response = _client(tmp_path, "https://figures.example.org").get("/f/abc123def456")
+
+    assert 'src="https://figures.example.org/f/abc123def456.svg"' in response.text
+    assert "og:image" not in response.text  # no PNG, so no social card rather than a 404
+    assert "Télécharger le PNG" not in response.text
+    assert "Télécharger le SVG" in response.text
+    assert "Données (CSV)" in response.text
+    assert "PDF" not in response.text
 
 
 def test_the_permalink_carries_open_graph_tags(tmp_path):

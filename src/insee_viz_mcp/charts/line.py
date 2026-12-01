@@ -28,7 +28,7 @@ from ..style import (
     series_colors,
     text_width,
 )
-from ..svgkit import baseline, document, header, legend, line, notes, text
+from ..svgkit import baseline, document, header, legend, line, notes, spoken_description, text
 
 PLOT_H = 320.0
 # Room for the right-hand axis: its tick labels sit outside the plot, not on the canvas edge.
@@ -289,14 +289,7 @@ def render_line(spec: LineSpec, th=DEFAULT_THEME) -> str:
 
 
 def _description(meta) -> str:
-    """What a screen reader should hear: the title, the reading, and the source."""
-    bits = [meta.title]
-    if meta.unit:
-        bits.append(meta.unit)
-    if meta.lecture:
-        bits.append(f"Lecture : {meta.lecture}")
-    bits.append(f"Source : {meta.source}")
-    return ". ".join(bits)
+    return spoken_description(meta)
 
 
 def _x_ticks(raw_x, temporal: bool, monthly: bool) -> list[tuple[float, str]]:

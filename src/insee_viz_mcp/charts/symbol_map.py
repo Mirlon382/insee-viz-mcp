@@ -13,7 +13,7 @@ import math
 from .. import geo
 from ..models.figures import SymbolSpec
 from ..style import DEFAULT_THEME, MARGIN, MUTED, NO_DATA, WIDTH, fr_num, ramp, text_width
-from ..svgkit import document, header, notes, rect, text
+from ..svgkit import document, header, notes, rect, spoken_description, text
 
 MAP_H = 560.0
 MIN_R = 3.0
@@ -116,10 +116,4 @@ def render_symbol_map(spec: SymbolSpec, th=DEFAULT_THEME) -> str:
 
 
 def _description(meta) -> str:
-    bits = [meta.title]
-    if meta.unit:
-        bits.append(meta.unit)
-    if meta.lecture:
-        bits.append(f"Lecture : {meta.lecture}")
-    bits.append(f"Source : {meta.source}")
-    return ". ".join(bits)
+    return spoken_description(meta)

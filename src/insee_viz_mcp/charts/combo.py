@@ -25,7 +25,7 @@ from ..style import (
     text_width,
     wrap,
 )
-from ..svgkit import baseline, document, header, legend, line, notes, text
+from ..svgkit import baseline, document, header, legend, line, notes, spoken_description, text
 
 PLOT_H = 300.0
 RIGHT_AXIS_ROOM = 56.0
@@ -265,10 +265,4 @@ def _fill(x: float, y: float, w: float, h: float, color: str, tooltip: str, valu
 
 
 def _description(meta) -> str:
-    bits = [meta.title]
-    if meta.unit:
-        bits.append(meta.unit)
-    if meta.lecture:
-        bits.append(f"Lecture : {meta.lecture}")
-    bits.append(f"Source : {meta.source}")
-    return ". ".join(bits)
+    return spoken_description(meta)

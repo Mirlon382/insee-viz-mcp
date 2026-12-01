@@ -37,13 +37,24 @@ CONTENT_TYPES = {
     "json": "application/json",
 }
 FILENAMES = {"svg": "figure.svg", "png": "figure.png", "pdf": "figure.pdf", "csv": "data.csv", "json": "figure.json"}
-CACHE = {"Cache-Control": "public, max-age=31536000, immutable"}  # content-addressed, safe forever
+INLINE_TYPES = {"svg", "png", "pdf"}  # a browser renders these; a CSV/JSON is meant to be saved
+
+
+def _cache_headers(ttl_hours: int) -> dict[str, str]:
+    """`immutable` only for as long as the file actually lives.
+
+    The sweeper deletes a figure after `FIGURE_TTL_HOURS`; promising a year tells a shared cache to
+    keep something the origin will 404 tomorrow. A TTL of 0 disables the sweep, so a year is true.
+    """
+    max_age = int(ttl_hours * 3600) if ttl_hours > 0 else 31536000
+    return {"Cache-Control": f"public, max-age={max_age}, immutable"}
 
 
 def register_routes(app, settings: Settings) -> None:
     """Attach the figure routes to the app FastMCP built, without touching its MCP routes."""
     out_dir = Path(settings.output_dir)
     base = settings.public_base_url.rstrip("/")
+    cache = _cache_headers(settings.figure_ttl_hours)
 
     async def figure(request: Request) -> Response:
         name = request.path_params["name"]
@@ -59,7 +70,16 @@ def register_routes(app, settings: Settings) -> None:
         path = out_dir / figure_id / FILENAMES[ext]
         if not path.is_file():
             return Response("Not found", status_code=404)
-        return FileResponse(path, media_type=CONTENT_TYPES[ext], headers=CACHE, filename=path.name)
+        return FileResponse(
+            path,
+            media_type=CONTENT_TYPES[ext],
+            headers=cache,
+            # An SVG opened from a chat should display, not download; the page's own links carry
+            # `download` for the save case. The filename is the hash, so two figures never collide
+            # in the user's downloads folder.
+            filename=f"{figure_id}.{ext}",
+            content_disposition_type="inline" if ext in INLINE_TYPES else "attachment",
+        )
 
     async def healthz(_: Request) -> Response:
         return JSONResponse({"status": "ok", "figures": _count_figures(out_dir)})
@@ -85,14 +105,33 @@ def _page(out_dir: Path, figure_id: str, base: str, request: Request) -> Respons
     title = data.get("title") or "Figure"
     unit = data.get("unit") or ""
     origin = base or str(request.base_url).rstrip("/")
+    directory = out_dir / figure_id
+    # A PNG only exists when a rasteriser did: without one the page must show the SVG it has
+    # rather than a broken <img>, and social cards get no image instead of a 404.
+    preview = "png" if (directory / "figure.png").is_file() else "svg"
+    og_image = (
+        f'<meta property="og:image" content="{esc(origin)}/f/{figure_id}.png">\n'
+        '<meta name="twitter:card" content="summary_large_image">'
+        if preview == "png"
+        else ""
+    )
+    links = "\n".join(
+        f'  <a href="{esc(origin)}/f/{figure_id}.{ext}" download>{label}</a>'
+        for ext, label in (
+            ("png", "Télécharger le PNG"),
+            ("svg", "Télécharger le SVG"),
+            ("pdf", "PDF"),
+            ("csv", "Données (CSV)"),
+        )
+        if (directory / FILENAMES[ext]).is_file()
+    )
     html = f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
 <meta property="og:type" content="article">
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc((data.get("notes") or {}).get("source") or "")}">
-<meta property="og:image" content="{esc(origin)}/f/{figure_id}.png">
-<meta name="twitter:card" content="summary_large_image">
+{og_image}
 <style>
  body {{ margin:0; background:#fff; color:#202021;
         font-family: Marianne, Inter, "Noto Sans", system-ui, sans-serif; }}
@@ -107,13 +146,10 @@ def _page(out_dir: Path, figure_id: str, base: str, request: Request) -> Respons
 </style></head><body><main>
 <h1>{esc(title)}</h1>
 <div class="unit">{esc(unit)}</div>
-<img src="{esc(origin)}/f/{figure_id}.png" alt="{esc(title)}">
+<img src="{esc(origin)}/f/{figure_id}.{preview}" alt="{esc(title)}">
 <div class="notes">{_notes_html(data)}</div>
 <div class="dl">
-  <a href="{esc(origin)}/f/{figure_id}.png" download>Télécharger le PNG</a>
-  <a href="{esc(origin)}/f/{figure_id}.svg" download>Télécharger le SVG</a>
-  <a href="{esc(origin)}/f/{figure_id}.pdf" download>PDF</a>
-  <a href="{esc(origin)}/f/{figure_id}.csv" download>Données (CSV)</a>
+{links}
 </div>
 </main></body></html>"""
     return HTMLResponse(html)
