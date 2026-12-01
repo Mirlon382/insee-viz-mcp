@@ -58,6 +58,9 @@ def test_a_svg_is_displayed_and_a_csv_is_saved(tmp_path):
     disposition = client.get("/f/abc123def456.svg").headers["content-disposition"]
     assert disposition.startswith("inline")
     assert 'filename="abc123def456.svg"' in disposition
+    downloaded = client.get("/f/abc123def456.svg?download=1").headers["content-disposition"]
+    assert downloaded.startswith("attachment")
+    assert 'filename="abc123def456.svg"' in downloaded
     assert client.get("/f/abc123def456.csv").headers["content-disposition"].startswith("attachment")
 
 
@@ -90,6 +93,7 @@ def test_the_permalink_carries_open_graph_tags(tmp_path):
     assert 'property="og:image" content="https://figures.example.org/f/abc123def456.png"' in response.text
     assert "Télécharger le CSV" not in response.text  # the label is "Données (CSV)"
     assert "Données (CSV)" in response.text
+    assert 'href="https://figures.example.org/f/abc123def456.svg?download=1"' in response.text
 
 
 def test_unknown_ids_and_extensions_are_404(tmp_path):

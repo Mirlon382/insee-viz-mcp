@@ -267,6 +267,10 @@ GET /f/<id>                                    permalink page with Open Graph ta
 GET /healthz | /metrics                        probes and Prometheus counters
 ```
 
+SVG, PNG and PDF are served `inline` so a link opens the figure; append `?download=1` to get a
+`Content-Disposition: attachment` save instead (the viewer's buttons do). CSV and JSON are always
+attachments.
+
 `<id>` is the first 12 hex characters of the SHA-1 of the SVG, so the same figure always lands on the
 same URL, a second call costs nothing, and a link keeps working after a restart. What lands there:
 
